@@ -103,6 +103,9 @@ export default function RootLayout({ children }) {
                 Home
               </Link>
 
+                <Link href="/test-isbn" className="topbar-test-link">
+                Test ISBN
+              </Link>
               <button
               type="button"
               role="switch"
