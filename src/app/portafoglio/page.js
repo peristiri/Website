@@ -37,10 +37,10 @@ export default function PortafoglioPersonalePage() {
 
     try {
       const { data: profilo, error: errProfilo } = await supabase
-        .from('profili')
-        .select('saldo_pag')
-        .eq('id', userId)
-        .maybeSingle();
+      .from('portafogli')
+      .select('saldo_pag, ultima_modifica')
+      .eq('utente_id', userId)
+      .maybeSingle(),
 
       if (errProfilo && errProfilo.code !== '42703') {
         throw errProfilo;
