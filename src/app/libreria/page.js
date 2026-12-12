@@ -46,6 +46,7 @@ export default function LibreriaPage() {
 
   const [libri, setLibri] = useState([]);
   const [caricamentoLista, setCaricamentoLista] = useState(false);
+  const [storicoAperto, setStoricoAperto] = useState(false);
 
   const [isbnInput, setIsbnInput] = useState('');
   const [senzaIsbn, setSenzaIsbn] = useState(false);
@@ -305,7 +306,7 @@ export default function LibreriaPage() {
 
   if (controlloAuth) {
     return (
-      <div style={{ maxWidth: 820, width: '100%', boxSizing: 'border-box', margin: '2rem auto', padding: '0 1rem' }}>
+      <div style={{ maxWidth: 1180, width: '100%', boxSizing: 'border-box', margin: '1.5rem auto', padding: '0 1rem' }}>
         <p>Caricamento...</p>
       </div>
     );
@@ -313,7 +314,7 @@ export default function LibreriaPage() {
 
   if (!utente) {
     return (
-      <div style={{ maxWidth: 820, width: '100%', boxSizing: 'border-box', margin: '2rem auto', padding: '0 1rem' }}>
+      <div style={{ maxWidth: 1180, width: '100%', boxSizing: 'border-box', margin: '1.5rem auto', padding: '0 1rem' }}>
         <h1>Libreria Personale</h1>
         <p>Effettua l&apos;accesso per gestire i libri disponibili allo scambio.</p>
       </div>
@@ -321,108 +322,133 @@ export default function LibreriaPage() {
   }
 
   return (
-    <div style={{ maxWidth: 820, width: '100%', minWidth: 0, boxSizing: 'border-box', margin: '2rem auto', padding: '0 1rem' }}>
-      <h1>Libreria Personale</h1>
-      <p>Gestisci i libri che metti a disposizione per lo scambio.</p>
+    <div style={{ maxWidth: 1180, width: '100%', minWidth: 0, boxSizing: 'border-box', margin: '1.5rem auto', padding: '0 1rem' }}>
+      <style>{`
+        .libreria-layout {
+          display: grid;
+          grid-template-columns: minmax(0, 1fr);
+          gap: 1.75rem;
+          align-items: start;
+        }
+        @media (min-width: 960px) {
+          .libreria-layout {
+            grid-template-columns: minmax(310px, 360px) minmax(0, 1fr);
+          }
+          .libreria-form-card {
+            position: sticky;
+            top: 1.25rem;
+          }
+        }
+      `}</style>
 
-      <section
-        style={{
-          width: '100%',
-          minWidth: 0,
-          boxSizing: 'border-box',
-          border: '1px solid var(--border, #ccc)',
-          borderRadius: 8,
-          padding: '1.25rem',
-          marginBottom: '2rem',
-        }}
-      >
-        <h2 style={{ marginTop: 0 }}>Aggiungi un libro</h2>
+      <header style={{ marginBottom: '1.5rem' }}>
+        <h1 style={{ marginBottom: '0.35rem' }}>Libreria Personale</h1>
+        <p style={{ margin: 0, opacity: 0.85 }}>
+          Gestisci i libri che metti a disposizione per lo scambio e monitora quelli già prenotati.
+        </p>
+      </header>
 
-        <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.9rem' }}>
-          <input
-            type="checkbox"
-            checked={senzaIsbn}
-            onChange={(e) => {
-              setSenzaIsbn(e.target.checked);
-              setEsitoApi(null);
-              setSchedaSelezionata(null);
-              setModificatoManualmente(true);
-            }}
-          />
-          Libro senza codice ISBN (inserimento manuale)
-        </label>
+      <div className="libreria-layout">
+        {/* Colonna sinistra (compatta su desktop): Aggiungi un libro */}
+        <section
+          className="libreria-form-card"
+          style={{
+            width: '100%',
+            minWidth: 0,
+            boxSizing: 'border-box',
+            border: '1px solid var(--border, #ccc)',
+            borderRadius: 10,
+            padding: '1.15rem',
+          }}
+        >
+          <h2 style={{ marginTop: 0, marginBottom: '0.85rem', fontSize: '1.15rem' }}>
+            Aggiungi un libro
+          </h2>
 
-        {!senzaIsbn && (
-          <form
-            onSubmit={gestisciCercaIsbn}
-            style={{ display: 'flex', gap: '0.5rem', marginBottom: '1rem', minWidth: 0 }}
-          >
+          <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.85rem', fontSize: '0.9rem' }}>
+            <input
+              type="checkbox"
+              checked={senzaIsbn}
+              onChange={(e) => {
+                setSenzaIsbn(e.target.checked);
+                setEsitoApi(null);
+                setSchedaSelezionata(null);
+                setModificatoManualmente(true);
+              }}
+            />
+            Libro senza codice ISBN
+          </label>
+
+          {!senzaIsbn && (
+            <form
+              onSubmit={gestisciCercaIsbn}
+              style={{ display: 'flex', gap: '0.5rem', marginBottom: '0.9rem', minWidth: 0 }}
+            >
+              <input
+                type="text"
+                value={isbnInput}
+                onChange={(e) => setIsbnInput(e.target.value)}
+                placeholder="ISBN-10 o ISBN-13"
+                style={{ ...CAMPO_STYLE, flex: 1 }}
+              />
+              <button
+                type="submit"
+                disabled={ricercaInCorso}
+                style={{ padding: '0.55rem 0.9rem', borderRadius: 6, cursor: 'pointer', flexShrink: 0 }}
+              >
+                {ricercaInCorso ? '...' : 'Cerca'}
+              </button>
+            </form>
+          )}
+
+          {esitoApi?.variantiManuali?.length > 0 && (
+            <div style={{ marginBottom: '0.9rem', padding: '0.7rem', borderRadius: 6, background: 'rgba(128,128,128,0.08)', fontSize: '0.875rem' }}>
+              <strong>Varianti manuali per questo ISBN:</strong>
+              <ul style={{ marginTop: '0.4rem', paddingLeft: '1.1rem' }}>
+                {esitoApi.variantiManuali.map((v) => (
+                  <li key={v.id} style={{ marginBottom: '0.35rem' }}>
+                    <span>
+                      {v.titolo} — {v.autore} ({v.editore}, {v.lingua})
+                    </span>{' '}
+                    <button
+                      type="button"
+                      onClick={() => applicaSchedaAlForm(v, false)}
+                      style={{ marginLeft: '0.35rem', cursor: 'pointer' }}
+                    >
+                      Usa
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              {esitoApi.schedaApi && (
+                <button
+                  type="button"
+                  onClick={() => applicaSchedaAlForm(esitoApi.schedaApi, false)}
+                  style={{ cursor: 'pointer' }}
+                >
+                  Usa scheda API
+                </button>
+              )}
+            </div>
+          )}
+
+          <form onSubmit={gestisciAggiungiALibreria} style={{ display: 'grid', gap: '0.65rem', minWidth: 0 }}>
             <input
               type="text"
-              value={isbnInput}
-              onChange={(e) => setIsbnInput(e.target.value)}
-              placeholder="Inserisci ISBN-10 o ISBN-13"
-              style={{ ...CAMPO_STYLE, flex: 1 }}
+              placeholder="Titolo *"
+              value={form.titolo}
+              onChange={(e) => gestisciCambioCampo('titolo', e.target.value)}
+              required
+              style={CAMPO_STYLE}
             />
-            <button
-              type="submit"
-              disabled={ricercaInCorso}
-              style={{ padding: '0.55rem 1rem', borderRadius: 6, cursor: 'pointer', flexShrink: 0 }}
-            >
-              {ricercaInCorso ? 'Cerco...' : 'Cerca ISBN'}
-            </button>
-          </form>
-        )}
-
-        {esitoApi?.variantiManuali?.length > 0 && (
-          <div style={{ marginBottom: '1rem', padding: '0.75rem', borderRadius: 6, background: 'rgba(128,128,128,0.08)' }}>
-            <strong>Varianti manuali già presenti per questo ISBN:</strong>
-            <ul style={{ marginTop: '0.5rem' }}>
-              {esitoApi.variantiManuali.map((v) => (
-                <li key={v.id} style={{ marginBottom: '0.4rem' }}>
-                  <span>
-                    {v.titolo} — {v.autore} ({v.editore}, {v.lingua})
-                  </span>{' '}
-                  <button
-                    type="button"
-                    onClick={() => applicaSchedaAlForm(v, false)}
-                    style={{ marginLeft: '0.5rem', cursor: 'pointer' }}
-                  >
-                    Usa variante
-                  </button>
-                </li>
-              ))}
-            </ul>
-            {esitoApi.schedaApi && (
-              <button
-                type="button"
-                onClick={() => applicaSchedaAlForm(esitoApi.schedaApi, false)}
-                style={{ cursor: 'pointer' }}
-              >
-                Torna alla scheda API consigliata
-              </button>
-            )}
-          </div>
-        )}
-
-        <form onSubmit={gestisciAggiungiALibreria} style={{ display: 'grid', gap: '0.75rem', minWidth: 0 }}>
-          <input
-            type="text"
-            placeholder="Titolo *"
-            value={form.titolo}
-            onChange={(e) => gestisciCambioCampo('titolo', e.target.value)}
-            required
-            style={CAMPO_STYLE}
-          />
-          <input
-            type="text"
-            placeholder="Autore *"
-            value={form.autore}
-            onChange={(e) => gestisciCambioCampo('autore', e.target.value)}
-            required
-            style={CAMPO_STYLE}
-          />
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '0.75rem', minWidth: 0 }}>
+            <input
+              type="text"
+              placeholder="Autore *"
+              value={form.autore}
+              onChange={(e) => gestisciCambioCampo('autore', e.target.value)}
+              required
+              style={CAMPO_STYLE}
+            />
             <select
               aria-label="Genere *"
               value={form.genere}
@@ -436,100 +462,193 @@ export default function LibreriaPage() {
                 </option>
               ))}
             </select>
-            <input
-              type="text"
-              placeholder="Lingua (es. Italiano) *"
-              value={form.lingua}
-              onChange={(e) => gestisciCambioCampo('lingua', e.target.value)}
-              required
-              style={CAMPO_STYLE}
-            />
-            <input
-              type="text"
-              placeholder="Editore *"
-              value={form.editore}
-              onChange={(e) => gestisciCambioCampo('editore', e.target.value)}
-              required
-              style={CAMPO_STYLE}
-            />
-          </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '0.75rem', minWidth: 0 }}>
-            <input
-              type="number"
-              min="1"
-              placeholder="Pagine (opzionale)"
-              value={form.pagine}
-              onChange={(e) => gestisciCambioCampo('pagine', e.target.value)}
-              style={CAMPO_STYLE}
-            />
-            <input
-              type="text"
-              placeholder="Formato / dimensioni (opzionale)"
-              value={form.formato}
-              onChange={(e) => gestisciCambioCampo('formato', e.target.value)}
-              style={CAMPO_STYLE}
-            />
-          </div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.65rem', minWidth: 0 }}>
+              <input
+                type="text"
+                placeholder="Lingua *"
+                value={form.lingua}
+                onChange={(e) => gestisciCambioCampo('lingua', e.target.value)}
+                required
+                style={CAMPO_STYLE}
+              />
+              <input
+                type="text"
+                placeholder="Editore *"
+                value={form.editore}
+                onChange={(e) => gestisciCambioCampo('editore', e.target.value)}
+                required
+                style={CAMPO_STYLE}
+              />
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.65rem', minWidth: 0 }}>
+              <input
+                type="number"
+                min="1"
+                placeholder="Pagine"
+                value={form.pagine}
+                onChange={(e) => gestisciCambioCampo('pagine', e.target.value)}
+                style={CAMPO_STYLE}
+              />
+              <input
+                type="text"
+                placeholder="Formato"
+                value={form.formato}
+                onChange={(e) => gestisciCambioCampo('formato', e.target.value)}
+                style={CAMPO_STYLE}
+              />
+            </div>
 
-          <button
-            type="submit"
-            disabled={salvataggioInCorso}
-            style={{ width: '100%', boxSizing: 'border-box', padding: '0.65rem 1rem', borderRadius: 6, cursor: 'pointer' }}
+            <button
+              type="submit"
+              disabled={salvataggioInCorso}
+              style={{ width: '100%', boxSizing: 'border-box', padding: '0.6rem 1rem', borderRadius: 6, cursor: 'pointer', marginTop: '0.2rem' }}
+            >
+              {salvataggioInCorso ? 'Salvo...' : 'Aggiungi alla Libreria'}
+            </button>
+          </form>
+
+          {messaggio && <p style={{ color: 'seagreen', marginTop: '0.75rem', marginBottom: 0, fontSize: '0.9rem' }}>{messaggio}</p>}
+          {errore && <p style={{ color: 'crimson', marginTop: '0.75rem', marginBottom: 0, fontSize: '0.9rem' }}>{errore}</p>}
+        </section>
+
+        {/* Colonna destra (principale): Libri in scambio + Storico conclusi */}
+        <div style={{ minWidth: 0, display: 'grid', gap: '2rem' }}>
+          <section style={{ minWidth: 0 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '1rem' }}>
+              <h2 style={{ margin: 0 }}>Libri in scambio ({libri.length})</h2>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', fontSize: '0.85rem', opacity: 0.85 }}>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
+                  <span style={{ width: 10, height: 10, borderRadius: '50%', background: '#16a34a', display: 'inline-block' }} />
+                  Disponibile
+                </span>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
+                  <span style={{ width: 10, height: 10, borderRadius: '50%', background: '#ea580c', display: 'inline-block' }} />
+                  Prenotato
+                </span>
+              </div>
+            </div>
+
+            {caricamentoLista ? (
+              <p>Caricamento libri...</p>
+            ) : libri.length === 0 ? (
+              <div style={{ border: '1px dashed var(--border, #ccc)', borderRadius: 10, padding: '1.5rem', opacity: 0.85 }}>
+                Non hai ancora alcun libro nella tua Libreria Personale. Aggiungine uno dal pannello a fianco.
+              </div>
+            ) : (
+              <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: '0.85rem' }}>
+                {libri.map((riga) => {
+                  const libro = riga.catalogo_libri;
+                  const disponibile = riga.disponibile !== false;
+                  const statoLabel = disponibile ? 'Disponibile' : 'Prenotato';
+                  const statoColore = disponibile ? '#16a34a' : '#ea580c';
+
+                  return (
+                    <li
+                      key={riga.id}
+                      style={{
+                        border: '1px solid var(--border, #ccc)',
+                        borderRadius: 10,
+                        padding: '1rem 1.15rem',
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        gap: '1rem',
+                        boxSizing: 'border-box',
+                      }}
+                    >
+                      <div style={{ minWidth: 0, flex: 1 }}>
+                        <div style={{ fontSize: '1.05rem', fontWeight: 600 }}>
+                          {libro?.titolo}
+                        </div>
+                        <div style={{ fontSize: '0.92rem', marginTop: '0.2rem', opacity: 0.92 }}>
+                          {libro?.autore} · <span style={{ fontWeight: 500 }}>{libro?.genere || 'Vario'}</span>
+                        </div>
+                        <div style={{ fontSize: '0.84rem', opacity: 0.78, marginTop: '0.3rem' }}>
+                          {libro?.editore} · {libro?.lingua}
+                          {libro?.pagine ? ` · ${libro.pagine} pp.` : ''}
+                          {libro?.formato ? ` · ${libro.formato}` : ''}
+                          {libro?.isbn ? ` · ISBN ${libro.isbn}` : ' · Senza ISBN'}
+                        </div>
+                      </div>
+
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', flexShrink: 0 }}>
+                        <span
+                          role="status"
+                          aria-label={statoLabel}
+                          title={statoLabel}
+                          style={{
+                            width: 12,
+                            height: 12,
+                            borderRadius: '50%',
+                            background: statoColore,
+                            display: 'inline-block',
+                          }}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => gestisciElimina(riga.id)}
+                          style={{ padding: '0.45rem 0.75rem', borderRadius: 6, cursor: 'pointer' }}
+                        >
+                          Elimina
+                        </button>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
+
+          {/* Storico scambi conclusi (collassabile, chiuso di default) */}
+          <section
+            style={{
+              border: '1px solid var(--border, #ccc)',
+              borderRadius: 10,
+              overflow: 'hidden',
+            }}
           >
-            {salvataggioInCorso ? 'Salvo...' : 'Aggiungi alla Libreria Personale'}
-          </button>
-        </form>
+            <button
+              type="button"
+              onClick={() => setStoricoAperto((prev) => !prev)}
+              aria-expanded={storicoAperto}
+              style={{
+                width: '100%',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                padding: '0.9rem 1.15rem',
+                background: 'transparent',
+                border: 'none',
+                color: 'inherit',
+                cursor: 'pointer',
+                fontSize: '1rem',
+                fontWeight: 600,
+                textAlign: 'left',
+              }}
+            >
+              <span>Storico scambi conclusi (0)</span>
+              <span aria-hidden="true" style={{ fontSize: '0.85rem', opacity: 0.8 }}>
+                {storicoAperto ? '▲ Chiudi' : '▼ Espandi'}
+              </span>
+            </button>
 
-        {messaggio && <p style={{ color: 'seagreen', marginTop: '0.75rem', marginBottom: 0 }}>{messaggio}</p>}
-        {errore && <p style={{ color: 'crimson', marginTop: '0.75rem', marginBottom: 0 }}>{errore}</p>}
-      </section>
-
-      <section style={{ minWidth: 0 }}>
-        <h2>Libri in scambio ({libri.length})</h2>
-        {caricamentoLista ? (
-          <p>Caricamento libri...</p>
-        ) : libri.length === 0 ? (
-          <p>Non hai ancora alcun libro nella tua Libreria Personale.</p>
-        ) : (
-          <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: '0.75rem' }}>
-            {libri.map((riga) => {
-              const libro = riga.catalogo_libri;
-              return (
-                <li
-                  key={riga.id}
-                  style={{
-                    border: '1px solid var(--border, #ccc)',
-                    borderRadius: 8,
-                    padding: '0.9rem 1rem',
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    gap: '1rem',
-                    boxSizing: 'border-box',
-                  }}
-                >
-                  <div style={{ minWidth: 0 }}>
-                    <strong>{libro?.titolo}</strong> — {libro?.autore}
-                    <div style={{ fontSize: '0.875rem', opacity: 0.85, marginTop: '0.25rem' }}>
-                      {libro?.genere || 'Vario'} · {libro?.editore} · {libro?.lingua}
-                      {libro?.pagine ? ` · ${libro.pagine} pp.` : ''}
-                      {libro?.formato ? ` · ${libro.formato}` : ''}
-                      {libro?.isbn ? ` · ISBN ${libro.isbn}` : ' · Senza ISBN'}
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => gestisciElimina(riga.id)}
-                    style={{ padding: '0.45rem 0.75rem', borderRadius: 6, cursor: 'pointer', flexShrink: 0 }}
-                  >
-                    Elimina
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </section>
+            {storicoAperto && (
+              <div
+                style={{
+                  padding: '0 1.15rem 1.1rem',
+                  borderTop: '1px solid var(--border, rgba(128, 128, 128, 0.25))',
+                  fontSize: '0.9rem',
+                  opacity: 0.8,
+                }}
+              >
+                <p style={{ marginTop: '0.85rem', marginBottom: 0 }}>
+                  Nessuno scambio concluso al momento. Qui compariranno i libri che hai già scambiato.
+                </p>
+              </div>
+            )}
+          </section>
+        </div>
+      </div>
     </div>
   );
 }
