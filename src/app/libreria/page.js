@@ -30,16 +30,6 @@ const FORM_VUOTO = {
   formato: '',
 };
 
-const CAMPO_STYLE = {
-  width: '100%',
-  minWidth: 0,
-  boxSizing: 'border-box',
-  padding: '0.55rem 0.75rem',
-  borderRadius: 6,
-  border: '1px solid var(--border, #555)',
-  fontSize: '0.95rem',
-};
-
 export default function LibreriaPage() {
   const [utente, setUtente] = useState(null);
   const [controlloAuth, setControlloAuth] = useState(true);
@@ -306,7 +296,7 @@ export default function LibreriaPage() {
 
   if (controlloAuth) {
     return (
-      <div className="lp-wrap">
+      <div className="lp-page">
         <p>Caricamento...</p>
       </div>
     );
@@ -314,130 +304,27 @@ export default function LibreriaPage() {
 
   if (!utente) {
     return (
-      <div className="lp-wrap">
-        <h1>Libreria Personale</h1>
-        <p>Effettua l&apos;accesso per gestire i libri disponibili allo scambio.</p>
+      <div className="lp-page">
+        <header className="lp-header">
+          <h1>Libreria Personale</h1>
+          <p>Effettua l&apos;accesso per gestire i libri disponibili allo scambio.</p>
+        </header>
       </div>
     );
   }
 
   return (
-    <div className="lp-wrap">
-      <style>{`
-        .lp-wrap {
-          width: 100%;
-          max-width: 1240px;
-          margin: 1.5rem auto;
-          padding: 0 1.25rem;
-          box-sizing: border-box;
-        }
-        .lp-grid {
-          display: grid;
-          grid-template-columns: minmax(0, 1fr);
-          gap: 1.75rem;
-          align-items: start;
-        }
-        @media (min-width: 1024px) {
-          .lp-grid {
-            grid-template-columns: 350px minmax(0, 1fr);
-            gap: 2rem;
-          }
-          .lp-form-box {
-            position: sticky;
-            top: 1.25rem;
-          }
-        }
-        .lp-right-col {
-          width: 100%;
-          min-width: 0;
-          display: flex;
-          flex-direction: column;
-          gap: 1.75rem;
-        }
-        .lp-list-header {
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          flex-wrap: wrap;
-          gap: 0.75rem;
-          margin-bottom: 1rem;
-        }
-        .lp-list-header h2 {
-          margin: 0;
-          white-space: nowrap;
-        }
-        .lp-legenda {
-          display: flex;
-          align-items: center;
-          gap: 1rem;
-          font-size: 0.85rem;
-          opacity: 0.85;
-          white-space: nowrap;
-        }
-        .lp-card {
-          border: 1px solid var(--border, #444);
-          border-radius: 10px;
-          padding: 1rem 1.2rem;
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          gap: 1rem;
-          box-sizing: border-box;
-          width: 100%;
-          min-width: 0;
-        }
-        .lp-card-info {
-          min-width: 0;
-          flex: 1;
-        }
-        .lp-card-actions {
-          display: flex;
-          align-items: center;
-          gap: 0.9rem;
-          flex-shrink: 0;
-        }
-        .lp-storico-btn {
-          width: 100%;
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          padding: 0.95rem 1.2rem;
-          background: transparent;
-          border: none;
-          color: inherit;
-          cursor: pointer;
-          font-size: 1rem;
-          font-weight: 600;
-          text-align: left;
-          gap: 1rem;
-        }
-      `}</style>
-
-      <header style={{ marginBottom: '1.5rem' }}>
-        <h1 style={{ margin: '0 0 0.35rem 0' }}>Libreria Personale</h1>
-        <p style={{ margin: 0, opacity: 0.85 }}>
-          Gestisci i libri che metti a disposizione per lo scambio e monitora quelli già prenotati.
-        </p>
+    <div className="lp-page">
+      <header className="lp-header">
+        <h1>Libreria Personale</h1>
+        <p>Gestisci i libri che metti a disposizione per lo scambio e monitora quelli già prenotati.</p>
       </header>
 
       <div className="lp-grid">
-        {/* Colonna sinistra: Aggiungi un libro */}
-        <section
-          className="lp-form-box"
-          style={{
-            width: '100%',
-            minWidth: 0,
-            boxSizing: 'border-box',
-            border: '1px solid var(--border, #444)',
-            borderRadius: 10,
-            padding: '1.2rem',
-          }}
-        >
-          <h2 style={{ marginTop: 0, marginBottom: '0.85rem', fontSize: '1.15rem' }}>
-            Aggiungi un libro
-          </h2>
+        <section className="lp-form-panel">
+          <h2>Aggiungi un libro</h2>
 
-          <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.85rem', fontSize: '0.9rem' }}>
+          <label className="lp-legend-item" style={{ marginBottom: 14, cursor: 'pointer' }}>
             <input
               type="checkbox"
               checked={senzaIsbn}
@@ -454,38 +341,35 @@ export default function LibreriaPage() {
           {!senzaIsbn && (
             <form
               onSubmit={gestisciCercaIsbn}
-              style={{ display: 'flex', gap: '0.5rem', marginBottom: '0.9rem', minWidth: 0 }}
+              style={{ display: 'flex', gap: 8, marginBottom: 14, minWidth: 0 }}
             >
               <input
                 type="text"
                 value={isbnInput}
                 onChange={(e) => setIsbnInput(e.target.value)}
                 placeholder="ISBN-10 o ISBN-13"
-                style={{ ...CAMPO_STYLE, flex: 1 }}
+                className="field-input"
               />
-              <button
-                type="submit"
-                disabled={ricercaInCorso}
-                style={{ padding: '0.55rem 0.9rem', borderRadius: 6, cursor: 'pointer', flexShrink: 0 }}
-              >
+              <button type="submit" disabled={ricercaInCorso} className="btn-compact">
                 {ricercaInCorso ? '...' : 'Cerca'}
               </button>
             </form>
           )}
 
           {esitoApi?.variantiManuali?.length > 0 && (
-            <div style={{ marginBottom: '0.9rem', padding: '0.7rem', borderRadius: 6, background: 'rgba(128,128,128,0.08)', fontSize: '0.875rem' }}>
+            <div className="info-box" style={{ marginBottom: 14 }}>
               <strong>Varianti manuali per questo ISBN:</strong>
-              <ul style={{ marginTop: '0.4rem', paddingLeft: '1.1rem' }}>
+              <ul style={{ margin: '8px 0', paddingLeft: 18 }}>
                 {esitoApi.variantiManuali.map((v) => (
-                  <li key={v.id} style={{ marginBottom: '0.35rem' }}>
+                  <li key={v.id} style={{ marginBottom: 6 }}>
                     <span>
                       {v.titolo} — {v.autore} ({v.editore}, {v.lingua})
                     </span>{' '}
                     <button
                       type="button"
                       onClick={() => applicaSchedaAlForm(v, false)}
-                      style={{ marginLeft: '0.35rem', cursor: 'pointer' }}
+                      className="btn-compact"
+                      style={{ padding: '3px 8px', marginLeft: 4 }}
                     >
                       Usa
                     </button>
@@ -496,7 +380,8 @@ export default function LibreriaPage() {
                 <button
                   type="button"
                   onClick={() => applicaSchedaAlForm(esitoApi.schedaApi, false)}
-                  style={{ cursor: 'pointer' }}
+                  className="btn-compact"
+                  style={{ padding: '4px 9px' }}
                 >
                   Usa scheda API
                 </button>
@@ -504,14 +389,14 @@ export default function LibreriaPage() {
             </div>
           )}
 
-          <form onSubmit={gestisciAggiungiALibreria} style={{ display: 'grid', gap: '0.65rem', minWidth: 0 }}>
+          <form onSubmit={gestisciAggiungiALibreria} className="lp-form-stack">
             <input
               type="text"
               placeholder="Titolo *"
               value={form.titolo}
               onChange={(e) => gestisciCambioCampo('titolo', e.target.value)}
               required
-              style={CAMPO_STYLE}
+              className="field-input"
             />
             <input
               type="text"
@@ -519,14 +404,14 @@ export default function LibreriaPage() {
               value={form.autore}
               onChange={(e) => gestisciCambioCampo('autore', e.target.value)}
               required
-              style={CAMPO_STYLE}
+              className="field-input"
             />
             <select
               aria-label="Genere *"
               value={form.genere}
               onChange={(e) => gestisciCambioCampo('genere', e.target.value)}
               required
-              style={CAMPO_STYLE}
+              className="field-input"
             >
               {GENERI.map((g) => (
                 <option key={g} value={g}>
@@ -534,14 +419,15 @@ export default function LibreriaPage() {
                 </option>
               ))}
             </select>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.65rem', minWidth: 0 }}>
+
+            <div className="lp-form-row-2">
               <input
                 type="text"
                 placeholder="Lingua *"
                 value={form.lingua}
                 onChange={(e) => gestisciCambioCampo('lingua', e.target.value)}
                 required
-                style={CAMPO_STYLE}
+                className="field-input"
               />
               <input
                 type="text"
@@ -549,52 +435,61 @@ export default function LibreriaPage() {
                 value={form.editore}
                 onChange={(e) => gestisciCambioCampo('editore', e.target.value)}
                 required
-                style={CAMPO_STYLE}
+                className="field-input"
               />
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.65rem', minWidth: 0 }}>
+
+            <div className="lp-form-row-2">
               <input
                 type="number"
                 min="1"
                 placeholder="Pagine"
                 value={form.pagine}
                 onChange={(e) => gestisciCambioCampo('pagine', e.target.value)}
-                style={CAMPO_STYLE}
+                className="field-input"
               />
               <input
                 type="text"
                 placeholder="Formato"
                 value={form.formato}
                 onChange={(e) => gestisciCambioCampo('formato', e.target.value)}
-                style={CAMPO_STYLE}
+                className="field-input"
               />
             </div>
 
             <button
               type="submit"
               disabled={salvataggioInCorso}
-              style={{ width: '100%', boxSizing: 'border-box', padding: '0.6rem 1rem', borderRadius: 6, cursor: 'pointer', marginTop: '0.2rem' }}
+              className="btn-primary"
+              style={{ marginTop: 4 }}
             >
               {salvataggioInCorso ? 'Salvo...' : 'Aggiungi alla Libreria'}
             </button>
           </form>
 
-          {messaggio && <p style={{ color: 'seagreen', marginTop: '0.75rem', marginBottom: 0, fontSize: '0.9rem' }}>{messaggio}</p>}
-          {errore && <p style={{ color: 'crimson', marginTop: '0.75rem', marginBottom: 0, fontSize: '0.9rem' }}>{errore}</p>}
+          {messaggio && (
+            <div className="alert-success" style={{ marginTop: 12, marginBottom: 0 }}>
+              {messaggio}
+            </div>
+          )}
+          {errore && (
+            <div className="alert-error" style={{ marginTop: 12, marginBottom: 0 }}>
+              {errore}
+            </div>
+          )}
         </section>
 
-        {/* Colonna destra: Libri in scambio + Storico scambi conclusi */}
-        <div className="lp-right-col">
-          <section style={{ width: '100%', minWidth: 0 }}>
-            <div className="lp-list-header">
+        <div className="lp-content-col">
+          <section>
+            <div className="lp-section-head">
               <h2>Libri in scambio ({libri.length})</h2>
-              <div className="lp-legenda">
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
-                  <span style={{ width: 10, height: 10, borderRadius: '50%', background: '#16a34a', display: 'inline-block', flexShrink: 0 }} />
+              <div className="lp-legend">
+                <span className="lp-legend-item">
+                  <span className="lp-dot lp-dot--available" />
                   Disponibile
                 </span>
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
-                  <span style={{ width: 10, height: 10, borderRadius: '50%', background: '#ea580c', display: 'inline-block', flexShrink: 0 }} />
+                <span className="lp-legend-item">
+                  <span className="lp-dot lp-dot--booked" />
                   Prenotato
                 </span>
               </div>
@@ -603,27 +498,24 @@ export default function LibreriaPage() {
             {caricamentoLista ? (
               <p>Caricamento libri...</p>
             ) : libri.length === 0 ? (
-              <div style={{ border: '1px dashed var(--border, #444)', borderRadius: 10, padding: '1.5rem', opacity: 0.85 }}>
+              <div className="lp-book-card" style={{ borderStyle: 'dashed', color: 'var(--muted)' }}>
                 Non hai ancora alcun libro nella tua Libreria Personale. Aggiungine uno dal pannello a fianco.
               </div>
             ) : (
-              <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: '0.85rem' }}>
+              <ul className="lp-book-list">
                 {libri.map((riga) => {
                   const libro = riga.catalogo_libri;
                   const disponibile = riga.disponibile !== false;
                   const statoLabel = disponibile ? 'Disponibile' : 'Prenotato';
-                  const statoColore = disponibile ? '#16a34a' : '#ea580c';
 
                   return (
-                    <li key={riga.id} className="lp-card">
-                      <div className="lp-card-info">
-                        <div style={{ fontSize: '1.05rem', fontWeight: 600 }}>
-                          {libro?.titolo}
+                    <li key={riga.id} className="lp-book-card">
+                      <div className="lp-book-meta">
+                        <div className="lp-book-title">{libro?.titolo}</div>
+                        <div className="lp-book-sub">
+                          {libro?.autore} · <strong>{libro?.genere || 'Vario'}</strong>
                         </div>
-                        <div style={{ fontSize: '0.92rem', marginTop: '0.2rem', opacity: 0.92 }}>
-                          {libro?.autore} · <span style={{ fontWeight: 500 }}>{libro?.genere || 'Vario'}</span>
-                        </div>
-                        <div style={{ fontSize: '0.84rem', opacity: 0.78, marginTop: '0.3rem' }}>
+                        <div className="lp-book-details">
                           {libro?.editore} · {libro?.lingua}
                           {libro?.pagine ? ` · ${libro.pagine} pp.` : ''}
                           {libro?.formato ? ` · ${libro.formato}` : ''}
@@ -631,24 +523,17 @@ export default function LibreriaPage() {
                         </div>
                       </div>
 
-                      <div className="lp-card-actions">
+                      <div className="lp-book-actions">
                         <span
                           role="status"
                           aria-label={statoLabel}
                           title={statoLabel}
-                          style={{
-                            width: 12,
-                            height: 12,
-                            borderRadius: '50%',
-                            background: statoColore,
-                            display: 'inline-block',
-                            flexShrink: 0,
-                          }}
+                          className={`lp-dot ${disponibile ? 'lp-dot--available' : 'lp-dot--booked'}`}
                         />
                         <button
                           type="button"
                           onClick={() => gestisciElimina(riga.id)}
-                          style={{ padding: '0.45rem 0.75rem', borderRadius: 6, cursor: 'pointer' }}
+                          className="btn-compact"
                         >
                           Elimina
                         </button>
@@ -660,39 +545,22 @@ export default function LibreriaPage() {
             )}
           </section>
 
-          {/* Storico scambi conclusi (collassabile, chiuso di default) */}
-          <section
-            style={{
-              width: '100%',
-              minWidth: 0,
-              boxSizing: 'border-box',
-              border: '1px solid var(--border, #444)',
-              borderRadius: 10,
-              overflow: 'hidden',
-            }}
-          >
+          <section className="lp-history-box">
             <button
               type="button"
               onClick={() => setStoricoAperto((prev) => !prev)}
               aria-expanded={storicoAperto}
-              className="lp-storico-btn"
+              className="lp-history-toggle"
             >
-              <span style={{ whiteSpace: 'nowrap' }}>Storico scambi conclusi (0)</span>
-              <span aria-hidden="true" style={{ fontSize: '0.85rem', opacity: 0.8, whiteSpace: 'nowrap', flexShrink: 0 }}>
+              <span>Storico scambi conclusi (0)</span>
+              <span aria-hidden="true" style={{ fontSize: 13, color: 'var(--muted)' }}>
                 {storicoAperto ? '▲ Chiudi' : '▼ Espandi'}
               </span>
             </button>
 
             {storicoAperto && (
-              <div
-                style={{
-                  padding: '0 1.2rem 1.1rem',
-                  borderTop: '1px solid var(--border, rgba(128, 128, 128, 0.25))',
-                  fontSize: '0.9rem',
-                  opacity: 0.8,
-                }}
-              >
-                <p style={{ marginTop: '0.85rem', marginBottom: 0 }}>
+              <div className="lp-history-body">
+                <p style={{ margin: 0 }}>
                   Nessuno scambio concluso al momento. Qui compariranno i libri che hai già scambiato.
                 </p>
               </div>
