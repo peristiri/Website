@@ -1,16 +1,7 @@
 'use client';
 
 import { useEffect, useState, useCallback } from 'react';
-import { createClient } from '@supabase/supabase-js';
-
-function getBrowserSupabase() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key =
-    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!url || !key) return null;
-  return createClient(url, key);
-}
+import { supabase } from '../../lib/supabase';
 
 const FORM_VUOTO = {
   titolo: '',
@@ -22,14 +13,12 @@ const FORM_VUOTO = {
 };
 
 export default function LibreriaPage() {
-  const [supabase] = useState(() => getBrowserSupabase());
   const [utente, setUtente] = useState(null);
   const [controlloAuth, setControlloAuth] = useState(true);
 
   const [libri, setLibri] = useState([]);
   const [caricamentoLista, setCaricamentoLista] = useState(false);
 
-  // Ricerca ISBN
   const [isbnInput, setIsbnInput] = useState('');
   const [senzaIsbn, setSenzaIsbn] = useState(false);
   const [ricercaInCorso, setRicercaInCorso] = useState(false);
@@ -37,7 +26,6 @@ export default function LibreriaPage() {
   const [schedaSelezionata, setSchedaSelezionata] = useState(null);
   const [modificatoManualmente, setModificatoManualmente] = useState(false);
 
-  // Campi modulo & dettagli scambio
   const [form, setForm] = useState(FORM_VUOTO);
   const [condizioni, setCondizioni] = useState('Buone');
   const [note, setNote] = useState('');
@@ -46,60 +34,66 @@ export default function LibreriaPage() {
   const [errore, setErrore] = useState('');
   const [messaggio, setMessaggio] = useState('');
 
-  const caricaLibreria = useCallback(
-    async (userId) => {
-      if (!supabase || !userId) return;
-      setCaricamentoLista(true);
-      try {
-        const { data, error } = await supabase
-          .from('libreria_utente')
-          .select(`
+  const caricaLibreria = useCallback(async (userId) => {
+    if (!userId) return;
+    setCaricamentoLista(true);
+    try {
+      const { data, error } = await supabase
+        .from('libreria_utente')
+        .select(`
+          id,
+          condizioni,
+          note,
+          disponibile,
+          data_aggiunta,
+          catalogo_libri (
             id,
-            condizioni,
-            note,
-            disponibile,
-            data_aggiunta,
-            catalogo_libri (
-              id,
-              isbn,
-              origine,
-              titolo,
-              autore,
-              lingua,
-              editore,
-              pagine,
-              formato
-            )
-          `)
-          .eq('utente_id', userId)
-          .order('data_aggiunta', { ascending: false });
+            isbn,
+            origine,
+            titolo,
+            autore,
+            lingua,
+            editore,
+            pagine,
+            formato
+          )
+        `)
+        .eq('utente_id', userId)
+        .order('data_aggiunta', { ascending: false });
 
-        if (error) throw error;
-        setLibri(data || []);
-      } catch (err) {
-        setErrore(err.message || 'Impossibile caricare la tua libreria.');
-      } finally {
-        setCaricamentoLista(false);
-      }
-    },
-    [supabase]
-  );
+      if (error) throw error;
+      setLibri(data || []);
+    } catch (err) {
+      setErrore(err.message || 'Impossibile caricare la tua libreria.');
+    } finally {
+      setCaricamentoLista(false);
+    }
+  }, []);
 
   useEffect(() => {
-    if (!supabase) {
-      setControlloAuth(false);
-      return;
-    }
-
-    supabase.auth.getUser().then(({ data }) => {
-      const user = data?.user || null;
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      const user = session?.user || null;
       setUtente(user);
       setControlloAuth(false);
       if (user) {
         caricaLibreria(user.id);
       }
     });
-  }, [supabase, caricaLibreria]);
+
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+      const user = session?.user || null;
+      setUtente(user);
+      if (user) {
+        caricaLibreria(user.id);
+      } else {
+        setLibri([]);
+      }
+    });
+
+    return () => {
+      listener.subscription.unsubscribe();
+    };
+  }, [caricaLibreria]);
 
   function applicaSchedaAlForm(scheda, segnaComeModificato = false) {
     setSchedaSelezionata(scheda);
@@ -194,7 +188,6 @@ export default function LibreriaPage() {
     try {
       let catalogoLibroId = null;
 
-      // Se stiamo usando una scheda già salvata su DB e non modificata, riusiamo il suo id
       const schedaOriginaleIntatta =
         schedaSelezionata?.id &&
         !modificatoManualmente &&
@@ -265,7 +258,7 @@ export default function LibreriaPage() {
   }
 
   async function gestisciElimina(rigaId) {
-    if (!supabase || !utente) return;
+    if (!utente) return;
     setErrore('');
     setMessaggio('');
 
@@ -286,27 +279,26 @@ export default function LibreriaPage() {
 
   if (controlloAuth) {
     return (
-      <main style={{ maxWidth: 820, margin: '2rem auto', padding: '0 1rem' }}>
+      <div style={{ maxWidth: 820, margin: '2rem auto', padding: '0 1rem' }}>
         <p>Caricamento...</p>
-      </main>
+      </div>
     );
   }
 
   if (!utente) {
     return (
-      <main style={{ maxWidth: 820, margin: '2rem auto', padding: '0 1rem' }}>
+      <div style={{ maxWidth: 820, margin: '2rem auto', padding: '0 1rem' }}>
         <h1>Libreria</h1>
         <p>Effettua l&apos;accesso per gestire i libri disponibili allo scambio.</p>
-      </main>
+      </div>
     );
   }
 
   return (
-    <main style={{ maxWidth: 820, margin: '2rem auto', padding: '0 1rem' }}>
+    <div style={{ maxWidth: 820, margin: '2rem auto', padding: '0 1rem' }}>
       <h1>La mia Libreria</h1>
       <p>Gestisci i libri che metti a disposizione per lo scambio.</p>
 
-      {/* Sezione 1: Ricerca ISBN o libro senza ISBN */}
       <section style={{ border: '1px solid var(--border, #ccc)', borderRadius: 8, padding: '1rem', marginBottom: '2rem' }}>
         <h2>Aggiungi un libro</h2>
 
@@ -339,7 +331,6 @@ export default function LibreriaPage() {
           </form>
         )}
 
-        {/* Varianti manuali esistenti per quell'ISBN */}
         {esitoApi?.variantiManuali?.length > 0 && (
           <div style={{ marginBottom: '1rem', padding: '0.75rem', borderRadius: 6, background: 'rgba(128,128,128,0.08)' }}>
             <strong>Varianti manuali già presenti per questo ISBN:</strong>
@@ -371,7 +362,6 @@ export default function LibreriaPage() {
           </div>
         )}
 
-        {/* Form dati bibliografici + scambio */}
         <form onSubmit={gestisciAggiungiALibreria} style={{ display: 'grid', gap: '0.75rem' }}>
           <input
             type="text"
@@ -450,7 +440,6 @@ export default function LibreriaPage() {
         {errore && <p style={{ color: 'crimson', marginTop: '0.75rem' }}>{errore}</p>}
       </section>
 
-      {/* Sezione 2: Catalogo personale */}
       <section>
         <h2>Libri in scambio ({libri.length})</h2>
         {caricamentoLista ? (
@@ -499,6 +488,6 @@ export default function LibreriaPage() {
           </ul>
         )}
       </section>
-    </main>
+    </div>
   );
 }
