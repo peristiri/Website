@@ -21,6 +21,7 @@ const VOCI_NAVIGAZIONE = [
   { href: '/', label: 'Home' },
   { href: '/scambi', label: 'Bacheca Scambi' },
   { href: '/libreria', label: 'Libreria Personale' },
+  { href: '/portafoglio', label: 'Portafoglio Personale' },
   { href: '/informazioni', label: 'Informazioni' },
 ];
 
