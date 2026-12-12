@@ -137,6 +137,7 @@ export default function ProfiloPage() {
     } else {
       setAvatarUrl(urlAggiornato);
       setMessaggio('Immagine profilo aggiornata.');
+      window.dispatchEvent(new Event('profilo-aggiornato'));
     }
 
     setUploadInCorso(false);
@@ -177,6 +178,7 @@ export default function ProfiloPage() {
       setErrore('Errore durante il salvataggio delle modifiche.');
     } else {
       setMessaggio('Profilo salvato correttamente.');
+      window.dispatchEvent(new Event('profilo-aggiornato'));
     }
 
     setSalvataggio(false);
@@ -191,7 +193,7 @@ export default function ProfiloPage() {
       <div className="card">
         <h1 className="title">Accesso richiesto</h1>
         <p className="subtitle">Devi effettuare l&apos;accesso per visualizzare e modificare il tuo profilo.</p>
-        <Link href="/" className="btn-primary">
+        <Link href="/accedi" className="btn-primary">
           Vai al login
         </Link>
       </div>
