@@ -3,9 +3,27 @@
 import { useEffect, useState, useCallback } from 'react';
 import { supabase } from '../../lib/supabase';
 
+const GENERI = [
+  'Narrativa',
+  'Fantasy',
+  'Fantascienza',
+  'Giallo / Thriller',
+  'Horror',
+  'Romanzo / Rosa',
+  'Avventura',
+  'Storico',
+  'Saggistica',
+  'Biografia',
+  'Fumetti / Manga',
+  'Poesia / Teatro',
+  'Ragazzi / Young Adult',
+  'Vario',
+];
+
 const FORM_VUOTO = {
   titolo: '',
   autore: '',
+  genere: 'Vario',
   lingua: '',
   editore: '',
   pagine: '',
@@ -48,6 +66,7 @@ export default function LibreriaPage() {
             origine,
             titolo,
             autore,
+            genere,
             lingua,
             editore,
             pagine,
@@ -60,7 +79,7 @@ export default function LibreriaPage() {
       if (error) throw error;
       setLibri(data || []);
     } catch (err) {
-      setErrore(err.message || 'Impossibile caricare la tua libreria.');
+      setErrore(err.message || 'Impossibile caricare la tua Libreria Personale.');
     } finally {
       setCaricamentoLista(false);
     }
@@ -97,6 +116,7 @@ export default function LibreriaPage() {
     setForm({
       titolo: scheda?.titolo || '',
       autore: scheda?.autore || '',
+      genere: GENERI.includes(scheda?.genere) ? scheda.genere : 'Vario',
       lingua: scheda?.lingua || '',
       editore: scheda?.editore || '',
       pagine: scheda?.pagine ? String(scheda.pagine) : '',
@@ -130,7 +150,7 @@ export default function LibreriaPage() {
         setMessaggio(
           dati.schedaApi.id
             ? 'Trovata scheda ufficiale (API) già presente nel catalogo generale.'
-            : 'Dati recuperati dalle API: controllali e conferma per aggiungerli alla tua libreria.'
+            : 'Dati recuperati dalle API: controlla genere e campi, poi conferma.'
         );
       } else {
         setSchedaSelezionata(null);
@@ -156,17 +176,18 @@ export default function LibreriaPage() {
     setMessaggio('');
 
     if (!utente) {
-      setErrore('Devi essere autenticato per aggiungere libri alla tua libreria.');
+      setErrore('Devi essere autenticato per aggiungere libri alla tua Libreria Personale.');
       return;
     }
 
     const titoloPulito = form.titolo.trim();
     const autorePulito = form.autore.trim();
+    const genereScelto = GENERI.includes(form.genere) ? form.genere : 'Vario';
     const linguaPulita = form.lingua.trim();
     const editorePulito = form.editore.trim();
 
-    if (!titoloPulito || !autorePulito || !linguaPulita || !editorePulito) {
-      setErrore('Compila tutti i campi obbligatori: Titolo, Autore, Lingua ed Editore.');
+    if (!titoloPulito || !autorePulito || !genereScelto || !linguaPulita || !editorePulito) {
+      setErrore('Compila tutti i campi obbligatori: Titolo, Autore, Genere, Lingua ed Editore.');
       return;
     }
 
@@ -189,6 +210,7 @@ export default function LibreriaPage() {
         !modificatoManualmente &&
         (schedaSelezionata.titolo || '') === titoloPulito &&
         (schedaSelezionata.autore || '') === autorePulito &&
+        (schedaSelezionata.genere || 'Vario') === genereScelto &&
         (schedaSelezionata.lingua || '') === linguaPulita &&
         (schedaSelezionata.editore || '') === editorePulito &&
         (schedaSelezionata.pagine || null) === pagineNum &&
@@ -209,6 +231,7 @@ export default function LibreriaPage() {
             origine: isApiNonModificata ? 'api' : 'manual',
             titolo: titoloPulito,
             autore: autorePulito,
+            genere: genereScelto,
             lingua: linguaPulita,
             editore: editorePulito,
             pagine: pagineNum,
@@ -231,12 +254,12 @@ export default function LibreriaPage() {
 
       if (errLibreria) {
         if (errLibreria.code === '23505') {
-          throw new Error('Questo libro è già presente nella tua Libreria.');
+          throw new Error('Questo libro è già presente nella tua Libreria Personale.');
         }
         throw errLibreria;
       }
 
-      setMessaggio('Libro aggiunto alla tua Libreria!');
+      setMessaggio('Libro aggiunto alla tua Libreria Personale!');
       setForm(FORM_VUOTO);
       setEsitoApi(null);
       setSchedaSelezionata(null);
@@ -264,7 +287,7 @@ export default function LibreriaPage() {
 
       if (error) throw error;
       setLibri((prev) => prev.filter((item) => item.id !== rigaId));
-      setMessaggio('Libro rimosso dalla tua Libreria.');
+      setMessaggio('Libro rimosso dalla tua Libreria Personale.');
     } catch (err) {
       setErrore(err.message || 'Errore durante la rimozione.');
     }
@@ -281,7 +304,7 @@ export default function LibreriaPage() {
   if (!utente) {
     return (
       <div style={{ maxWidth: 820, margin: '2rem auto', padding: '0 1rem' }}>
-        <h1>Libreria</h1>
+        <h1>Libreria Personale</h1>
         <p>Effettua l&apos;accesso per gestire i libri disponibili allo scambio.</p>
       </div>
     );
@@ -289,7 +312,7 @@ export default function LibreriaPage() {
 
   return (
     <div style={{ maxWidth: 820, margin: '2rem auto', padding: '0 1rem' }}>
-      <h1>La mia Libreria</h1>
+      <h1>Libreria Personale</h1>
       <p>Gestisci i libri che metti a disposizione per lo scambio.</p>
 
       <section style={{ border: '1px solid var(--border, #ccc)', borderRadius: 8, padding: '1rem', marginBottom: '2rem' }}>
@@ -372,7 +395,20 @@ export default function LibreriaPage() {
             required
             style={{ padding: '0.5rem 0.75rem' }}
           />
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '0.75rem' }}>
+            <select
+              aria-label="Genere *"
+              value={form.genere}
+              onChange={(e) => gestisciCambioCampo('genere', e.target.value)}
+              required
+              style={{ padding: '0.5rem 0.75rem' }}
+            >
+              {GENERI.map((g) => (
+                <option key={g} value={g}>
+                  {g}
+                </option>
+              ))}
+            </select>
             <input
               type="text"
               placeholder="Lingua (es. Italiano) *"
@@ -409,7 +445,7 @@ export default function LibreriaPage() {
           </div>
 
           <button type="submit" disabled={salvataggioInCorso} style={{ padding: '0.6rem 1rem', cursor: 'pointer' }}>
-            {salvataggioInCorso ? 'Salvo...' : 'Aggiungi alla mia Libreria'}
+            {salvataggioInCorso ? 'Salvo...' : 'Aggiungi alla Libreria Personale'}
           </button>
         </form>
 
@@ -422,7 +458,7 @@ export default function LibreriaPage() {
         {caricamentoLista ? (
           <p>Caricamento libri...</p>
         ) : libri.length === 0 ? (
-          <p>Non hai ancora alcun libro nella tua Libreria.</p>
+          <p>Non hai ancora alcun libro nella tua Libreria Personale.</p>
         ) : (
           <ul style={{ listStyle: 'none', padding: 0, display: 'grid', gap: '0.75rem' }}>
             {libri.map((riga) => {
@@ -443,8 +479,9 @@ export default function LibreriaPage() {
                   <div>
                     <strong>{libro?.titolo}</strong> — {libro?.autore}
                     <div style={{ fontSize: '0.875rem', opacity: 0.85, marginTop: '0.25rem' }}>
-                      {libro?.editore} · {libro?.lingua}
+                      {libro?.genere || 'Vario'} · {libro?.editore} · {libro?.lingua}
                       {libro?.pagine ? ` · ${libro.pagine} pp.` : ''}
+                      {libro?.formato ? ` · ${libro.formato}` : ''}
                       {libro?.isbn ? ` · ISBN ${libro.isbn}` : ' · Senza ISBN'}
                     </div>
                   </div>
