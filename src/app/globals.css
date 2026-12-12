@@ -400,3 +400,20 @@ body {
   font-size: 14px;
   margin-bottom: 16px;
 }
+
+.topbar-test-link {
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background-color: var(--bg);
+  color: var(--text);
+  text-decoration: none;
+  font-size: 0.85rem;
+  line-height: 1;
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+
+.topbar-test-link:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
