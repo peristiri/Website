@@ -102,34 +102,37 @@ export default function RootLayout({ children }) {
               <Link href="/" className="nav-link">
                 Home
               </Link>
-
-                <Link href="/test-isbn" className="topbar-test-link">
+              <Link href="/libreria" className="nav-link">
+                Libreria
+              </Link>
+              <Link href="/test-isbn" className="topbar-test-link">
                 Test ISBN
               </Link>
+
               <button
-              type="button"
-              role="switch"
-              aria-checked={tema === 'dark'}
-              onClick={cambiaTema}
-              className="theme-switch"
-              aria-label={tema === 'dark' ? 'Passa al tema chiaro' : 'Passa al tema scuro'}
-              title={tema === 'dark' ? 'Passa al tema chiaro' : 'Passa al tema scuro'}
-            >
-              <span className="theme-switch-icon theme-switch-sun" aria-hidden="true">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                  <circle cx="12" cy="12" r="4" />
-                  <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
-                </svg>
-              </span>
-            
-              <span className="theme-switch-icon theme-switch-moon" aria-hidden="true">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
-                </svg>
-              </span>
-            
-              <span className="theme-switch-thumb" aria-hidden="true" />
-            </button>
+                type="button"
+                role="switch"
+                aria-checked={tema === 'dark'}
+                onClick={cambiaTema}
+                className="theme-switch"
+                aria-label={tema === 'dark' ? 'Passa al tema chiaro' : 'Passa al tema scuro'}
+                title={tema === 'dark' ? 'Passa al tema chiaro' : 'Passa al tema scuro'}
+              >
+                <span className="theme-switch-icon theme-switch-sun" aria-hidden="true">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                    <circle cx="12" cy="12" r="4" />
+                    <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+                  </svg>
+                </span>
+
+                <span className="theme-switch-icon theme-switch-moon" aria-hidden="true">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+                  </svg>
+                </span>
+
+                <span className="theme-switch-thumb" aria-hidden="true" />
+              </button>
 
               {autenticato ? (
                 <Link
