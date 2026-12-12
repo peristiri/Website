@@ -108,23 +108,14 @@ export default function RootLayout({ children }) {
       <body>
         <header className="topbar">
           <div className="topbar-inner">
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
               <button
                 type="button"
                 onClick={() => setSidebarAperta((prev) => !prev)}
                 aria-expanded={sidebarAperta}
                 aria-label={sidebarAperta ? 'Chiudi menu laterale' : 'Apri menu laterale'}
                 title={sidebarAperta ? 'Chiudi menu laterale' : 'Apri menu laterale'}
-                style={{
-                  background: 'transparent',
-                  border: '1px solid currentColor',
-                  borderRadius: 6,
-                  padding: '0.35rem 0.6rem',
-                  cursor: 'pointer',
-                  color: 'inherit',
-                  fontSize: '1rem',
-                  lineHeight: 1,
-                }}
+                className="btn-compact"
               >
                 ☰
               </button>
@@ -181,23 +172,10 @@ export default function RootLayout({ children }) {
           </div>
         </header>
 
-        <div
-          style={{
-            display: 'flex',
-            minHeight: 'calc(100vh - 60px)',
-          }}
-        >
+        <div className="app-shell">
           {sidebarAperta && (
-            <aside
-              aria-label="Navigazione principale"
-              style={{
-                width: 220,
-                flexShrink: 0,
-                borderRight: '1px solid var(--border, rgba(128, 128, 128, 0.25))',
-                padding: '1.25rem 0.9rem',
-              }}
-            >
-              <nav style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+            <aside className="app-sidebar" aria-label="Navigazione principale">
+              <nav className="app-sidebar-nav">
                 {VOCI_NAVIGAZIONE.map((voce) => {
                   const attiva =
                     voce.href === '/'
@@ -213,14 +191,7 @@ export default function RootLayout({ children }) {
                           setSidebarAperta(false);
                         }
                       }}
-                      className="nav-link"
-                      style={{
-                        display: 'block',
-                        padding: '0.55rem 0.75rem',
-                        borderRadius: 6,
-                        fontWeight: attiva ? 600 : 400,
-                        background: attiva ? 'rgba(128, 128, 128, 0.14)' : 'transparent',
-                      }}
+                      className={`app-sidebar-link ${attiva ? 'is-active' : ''}`}
                     >
                       {voce.label}
                     </Link>
@@ -230,7 +201,7 @@ export default function RootLayout({ children }) {
             </aside>
           )}
 
-          <main className="container" style={{ flex: 1 }}>
+          <main className="app-main">
             {children}
           </main>
         </div>
