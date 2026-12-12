@@ -89,25 +89,72 @@ body {
   color: var(--accent);
 }
 
-.theme-toggle {
+.theme-switch {
+  position: relative;
+  width: 56px;
   height: 30px;
-  padding: 0 13px;
+  padding: 0;
   border-radius: 999px;
   border: 1px solid var(--border);
   background-color: var(--bg);
-  color: var(--text);
+  color: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+  transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+
+.theme-switch:hover {
+  border-color: var(--accent);
+}
+
+.theme-switch-icon {
+  position: relative;
+  z-index: 1;
+  width: 24px;
+  height: 24px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  cursor: pointer;
-  transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+  transition: opacity 0.2s ease, color 0.2s ease;
 }
 
-.theme-toggle:hover {
-  border-color: var(--accent);
-  color: var(--accent);
+.theme-switch-sun {
+  margin-left: 3px;
+  opacity: 0;
 }
 
+.theme-switch-moon {
+  margin-right: 3px;
+  opacity: 1;
+}
+
+[data-theme="dark"] .theme-switch-sun {
+  opacity: 1;
+  color: var(--text);
+}
+
+[data-theme="dark"] .theme-switch-moon {
+  opacity: 0;
+}
+
+.theme-switch-thumb {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  z-index: 2;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background-color: var(--accent);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+  transition: transform 0.2s ease, background-color 0.2s ease;
+}
+
+[data-theme="dark"] .theme-switch-thumb {
+  transform: translateX(26px);
+}
 .nav-avatar-link {
   display: inline-flex;
   align-items: center;
