@@ -26,6 +26,7 @@ export default function PortafoglioPersonalePage() {
   const [controlloAuth, setControlloAuth] = useState(true);
 
   const [saldoPag, setSaldoPag] = useState(0);
+  const [ultimaModifica, setUltimaModifica] = useState('');
   const [movimenti, setMovimenti] = useState([]);
   const [caricamento, setCaricamento] = useState(false);
   const [errore, setErrore] = useState('');
@@ -36,39 +37,28 @@ export default function PortafoglioPersonalePage() {
     setErrore('');
 
     try {
-      const { data: profilo, error: errProfilo } = await supabase
-      .from('portafogli')
-      .select('saldo_pag, ultima_modifica')
-      .eq('utente_id', userId)
-      .maybeSingle(),
+      const [
+        { data: portafoglio, error: errPortafoglio },
+        { data: listaMovimenti, error: errMovimenti },
+      ] = await Promise.all([
+        supabase
+          .from('portafogli')
+          .select('saldo_pag, ultima_modifica')
+          .eq('utente_id', userId)
+          .maybeSingle(),
+        supabase
+          .from('movimenti_pag')
+          .select('id, importo, descrizione, tipo, creato_il')
+          .eq('utente_id', userId)
+          .order('creato_il', { ascending: false }),
+      ]);
 
-      if (errProfilo && errProfilo.code !== '42703') {
-        throw errProfilo;
-      }
+      if (errPortafoglio) throw errPortafoglio;
+      if (errMovimenti) throw errMovimenti;
 
-      const { data: listaMovimenti, error: errMovimenti } = await supabase
-        .from('movimenti_pag')
-        .select('id, importo, descrizione, tipo, creato_il')
-        .eq('utente_id', userId)
-        .order('creato_il', { ascending: false });
-
-      if (errMovimenti) {
-        if (errMovimenti.code !== '42P01') {
-          throw errMovimenti;
-        }
-        setMovimenti([]);
-        setSaldoPag(Number(profilo?.saldo_pag ?? 0));
-      } else {
-        const righe = listaMovimenti || [];
-        setMovimenti(righe);
-
-        if (typeof profilo?.saldo_pag === 'number') {
-          setSaldoPag(profilo.saldo_pag);
-        } else {
-          const somma = righe.reduce((acc, m) => acc + Number(m.importo || 0), 0);
-          setSaldoPag(somma);
-        }
-      }
+      setSaldoPag(Number(portafoglio?.saldo_pag ?? 0));
+      setUltimaModifica(portafoglio?.ultima_modifica || '');
+      setMovimenti(listaMovimenti || []);
     } catch (err) {
       setErrore(err.message || 'Impossibile caricare i dati del Portafoglio Personale.');
     } finally {
@@ -93,6 +83,7 @@ export default function PortafoglioPersonalePage() {
         caricaDatiPag(user.id);
       } else {
         setSaldoPag(0);
+        setUltimaModifica('');
         setMovimenti([]);
       }
     });
@@ -164,7 +155,8 @@ export default function PortafoglioPersonalePage() {
             {caricamento ? '...' : `${saldoPag} Pag`}
           </div>
           <p className="subtitle" style={{ marginTop: 6, marginBottom: 0 }}>
-            Valuta interna della community utilizzata per gli scambi di libri.
+            Valuta interna della community utilizzata per gli scambi di libri
+            {ultimaModifica ? ` · Aggiornato al ${formattaData(ultimaModifica)}` : ''}.
           </p>
         </section>
 
