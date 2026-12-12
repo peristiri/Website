@@ -20,7 +20,6 @@ const SCRIPT_TEMA_INIZIALE = `
 const VOCI_NAVIGAZIONE = [
   { href: '/', label: 'Home' },
   { href: '/libreria', label: 'Libreria' },
-  { href: '/test-isbn', label: 'Test ISBN' },
 ];
 
 export default function RootLayout({ children }) {
@@ -78,7 +77,7 @@ export default function RootLayout({ children }) {
     const gestisciAggiornamentoProfilo = () => {
       supabase.auth.getSession().then(({ data: { session } }) => {
         if (session?.user?.id) {
-          caricaDatiUtente(session.user?.id);
+          caricaDatiUtente(session?.user?.id);
         }
       });
     };
