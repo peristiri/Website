@@ -8,13 +8,11 @@ export default function HomePage() {
   const [profilo, setProfilo] = useState(null);
   const [caricamento, setCaricamento] = useState(true);
 
-  // Campi autenticazione
   const [modalitaRegistrazione, setModalitaRegistrazione] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [nomeUtente, setNomeUtente] = useState('');
 
-  // Campo modifica profilo
   const [nuovoNomeUtente, setNuovoNomeUtente] = useState('');
   const [messaggio, setMessaggio] = useState('');
   const [errore, setErrore] = useState('');
@@ -69,13 +67,13 @@ export default function HomePage() {
         },
       });
       if (error) setErrore(error.message);
-      else setMessaggio('Account creato! Accesso in corso...');
+      else setMessaggio('Account creato. Accesso in corso...');
     } else {
       const { error } = await supabase.auth.signInWithPassword({
         email,
         password,
       });
-      if (error) setErrore('Credenziali non valide.');
+      if (error) setErrore('Email o password non corretti.');
     }
   }
 
@@ -108,90 +106,54 @@ export default function HomePage() {
     setErrore('');
   }
 
-  const cardStyle = {
-    backgroundColor: '#ffffff',
-    padding: '24px',
-    borderRadius: '10px',
-    border: '1px solid #e5e7eb',
-  };
-
-  const inputStyle = {
-    width: '100%',
-    padding: '10px 12px',
-    marginTop: '6px',
-    marginBottom: '16px',
-    borderRadius: '6px',
-    border: '1px solid #d1d5db',
-    fontSize: '15px',
-    boxSizing: 'border-box',
-  };
-
-  const buttonStyle = {
-    width: '100%',
-    padding: '11px',
-    backgroundColor: '#1f2937',
-    color: '#ffffff',
-    border: 'none',
-    borderRadius: '6px',
-    fontSize: '15px',
-    fontWeight: '600',
-    cursor: 'pointer',
-  };
-
   if (caricamento) {
-    return <p style={{ textAlign: 'center' }}>Caricamento...</p>;
+    return <p style={{ textAlign: 'center', color: 'var(--muted)' }}>Caricamento...</p>;
   }
 
   return (
-    <div style={cardStyle}>
-      <h1 style={{ fontSize: '22px', marginTop: 0, marginBottom: '4px' }}>
-        Scambio Libri Roma
+    <div className="card">
+      <h1 className="title">
+        {sessione ? 'Il tuo profilo' : modalitaRegistrazione ? 'Crea un account' : 'Bentornato'}
       </h1>
-      <p style={{ fontSize: '14px', color: '#6b7280', marginTop: 0, marginBottom: '24px' }}>
-        {sessione ? 'Il tuo profilo lettore' : 'Accedi o registrati per iniziare'}
+      <p className="subtitle">
+        {sessione
+          ? 'Gestisci i tuoi dati da lettore sulla piattaforma.'
+          : 'Scambia libri a mano nei quartieri e nelle stazioni di Roma.'}
       </p>
 
-      {errore && (
-        <p style={{ color: '#b91c1c', backgroundColor: '#fef2f2', padding: '10px', borderRadius: '6px', fontSize: '14px' }}>
-          {errore}
-        </p>
-      )}
-      {messaggio && (
-        <p style={{ color: '#065f46', backgroundColor: '#ecfdf5', padding: '10px', borderRadius: '6px', fontSize: '14px' }}>
-          {messaggio}
-        </p>
-      )}
+      {errore && <div className="alert-error">{errore}</div>}
+      {messaggio && <div className="alert-success">{messaggio}</div>}
 
       {!sessione ? (
         <form onSubmit={gestisciAccesso}>
           {modalitaRegistrazione && (
             <div>
-              <label style={{ fontSize: '14px', fontWeight: '500' }}>Nome utente</label>
+              <label className="label">Nome utente</label>
               <input
                 type="text"
                 required
                 placeholder="Es. Marco_Roma"
                 value={nomeUtente}
                 onChange={(e) => setNomeUtente(e.target.value)}
-                style={inputStyle}
+                className="input"
               />
             </div>
           )}
 
           <div>
-            <label style={{ fontSize: '14px', fontWeight: '500' }}>Email</label>
+            <label className="label">Email</label>
             <input
               type="email"
               required
               placeholder="nome@esempio.it"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              style={inputStyle}
+              className="input"
             />
           </div>
 
           <div>
-            <label style={{ fontSize: '14px', fontWeight: '500' }}>Password</label>
+            <label className="label">Password</label>
             <input
               type="password"
               required
@@ -199,15 +161,15 @@ export default function HomePage() {
               placeholder="Minimo 6 caratteri"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              style={inputStyle}
+              className="input"
             />
           </div>
 
-          <button type="submit" style={buttonStyle}>
-            {modalitaRegistrazione ? 'Crea account' : 'Accedi'}
+          <button type="submit" className="btn-primary">
+            {modalitaRegistrazione ? 'Registrati' : 'Accedi'}
           </button>
 
-          <p style={{ textAlign: 'center', fontSize: '14px', marginTop: '16px', marginBottom: 0 }}>
+          <p style={{ textAlign: 'center', fontSize: '14px', marginTop: '20px', marginBottom: 0, color: 'var(--muted)' }}>
             {modalitaRegistrazione ? 'Hai già un account? ' : 'Non hai ancora un account? '}
             <button
               type="button"
@@ -216,15 +178,7 @@ export default function HomePage() {
                 setErrore('');
                 setMessaggio('');
               }}
-              style={{
-                background: 'none',
-                border: 'none',
-                color: '#1f2937',
-                fontWeight: '600',
-                textDecoration: 'underline',
-                cursor: 'pointer',
-                padding: 0,
-              }}
+              className="btn-link"
             >
               {modalitaRegistrazione ? 'Accedi' : 'Registrati'}
             </button>
@@ -233,41 +187,32 @@ export default function HomePage() {
       ) : (
         profilo && (
           <div>
-            <div style={{ marginBottom: '20px', fontSize: '14px' }}>
-              <p style={{ margin: '6px 0' }}>
-                <strong>Email:</strong> {profilo.email}
-              </p>
-              <p style={{ margin: '6px 0' }}>
-                <strong>Iscritto dal:</strong>{' '}
-                {new Date(profilo.data_creazione).toLocaleDateString('it-IT')}
-              </p>
+            <div className="info-box">
+              <div className="info-row">
+                <span className="info-label">Email</span>
+                <strong>{profilo.email}</strong>
+              </div>
+              <div className="info-row">
+                <span className="info-label">Iscritto dal</span>
+                <strong>{new Date(profilo.data_creazione).toLocaleDateString('it-IT')}</strong>
+              </div>
             </div>
 
             <form onSubmit={aggiornaNomeUtente}>
-              <label style={{ fontSize: '14px', fontWeight: '500' }}>Nome utente</label>
+              <label className="label">Nome utente</label>
               <input
                 type="text"
                 required
                 value={nuovoNomeUtente}
                 onChange={(e) => setNuovoNomeUtente(e.target.value)}
-                style={inputStyle}
+                className="input"
               />
-              <button type="submit" style={buttonStyle}>
+              <button type="submit" className="btn-primary">
                 Salva modifiche
               </button>
             </form>
 
-            <button
-              type="button"
-              onClick={esci}
-              style={{
-                ...buttonStyle,
-                backgroundColor: 'transparent',
-                color: '#4b5563',
-                border: '1px solid #d1d5db',
-                marginTop: '12px',
-              }}
-            >
+            <button type="button" onClick={esci} className="btn-secondary">
               Esci dall&apos;account
             </button>
           </div>
