@@ -36,7 +36,7 @@ export default function ScambiPage() {
     setCaricamento(true);
     setErrore('');
     try {
-      const { data, error } = await supabase
+      const { data: righe, error } = await supabase
         .from('libreria_utente')
         .select(`
           id,
@@ -53,16 +53,37 @@ export default function ScambiPage() {
             editore,
             pagine,
             formato
-          ),
-          profili (
-            nome_utente
           )
         `)
         .eq('disponibile', true)
         .order('data_aggiunta', { ascending: false });
 
       if (error) throw error;
-      setAnnunci(data || []);
+
+      const listaRighe = righe || [];
+      const userIds = [...new Set(listaRighe.map((r) => r.utente_id).filter(Boolean))];
+
+      let mappaProfili = {};
+      if (userIds.length > 0) {
+        const { data: profiliData, error: errProfili } = await supabase
+          .from('profili')
+          .select('id, nome_utente')
+          .in('id', userIds);
+
+        if (errProfili) throw errProfili;
+
+        mappaProfili = (profiliData || []).reduce((acc, p) => {
+          acc[p.id] = p.nome_utente;
+          return acc;
+        }, {});
+      }
+
+      const arricchiti = listaRighe.map((riga) => ({
+        ...riga,
+        nome_proprietario: mappaProfili[riga.utente_id] || 'Lettore della community',
+      }));
+
+      setAnnunci(arricchiti);
     } catch (err) {
       setErrore(err.message || 'Impossibile caricare la Bacheca Scambi.');
     } finally {
@@ -143,7 +164,6 @@ export default function ScambiPage() {
       {errore && <div className="alert-error">{errore}</div>}
 
       <div className="lp-grid">
-        {/* Pannello filtri a sinistra */}
         <aside className="lp-form-panel" aria-label="Filtri di ricerca">
           <h2>Filtra libri</h2>
 
@@ -216,7 +236,6 @@ export default function ScambiPage() {
           </div>
         </aside>
 
-        {/* Elenco libri disponibili */}
         <section className="lp-content-col" style={{ gap: 14 }}>
           <div className="lp-section-head">
             <h2>Libri disponibili ({annunciFiltrati.length})</h2>
@@ -236,7 +255,7 @@ export default function ScambiPage() {
             <ul className="lp-book-list">
               {annunciFiltrati.map((riga) => {
                 const libro = riga.catalogo_libri;
-                const proprietario = riga.profili?.nome_utente || 'Lettore della community';
+                const proprietario = riga.nome_proprietario || 'Lettore della community';
                 const isMioLibro = Boolean(utenteId && riga.utente_id === utenteId);
 
                 return (
