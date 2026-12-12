@@ -30,6 +30,16 @@ const FORM_VUOTO = {
   formato: '',
 };
 
+const CAMPO_STYLE = {
+  width: '100%',
+  minWidth: 0,
+  boxSizing: 'border-box',
+  padding: '0.55rem 0.75rem',
+  borderRadius: 6,
+  border: '1px solid var(--border, #555)',
+  fontSize: '0.95rem',
+};
+
 export default function LibreriaPage() {
   const [utente, setUtente] = useState(null);
   const [controlloAuth, setControlloAuth] = useState(true);
@@ -295,7 +305,7 @@ export default function LibreriaPage() {
 
   if (controlloAuth) {
     return (
-      <div style={{ maxWidth: 820, margin: '2rem auto', padding: '0 1rem' }}>
+      <div style={{ maxWidth: 820, width: '100%', boxSizing: 'border-box', margin: '2rem auto', padding: '0 1rem' }}>
         <p>Caricamento...</p>
       </div>
     );
@@ -303,7 +313,7 @@ export default function LibreriaPage() {
 
   if (!utente) {
     return (
-      <div style={{ maxWidth: 820, margin: '2rem auto', padding: '0 1rem' }}>
+      <div style={{ maxWidth: 820, width: '100%', boxSizing: 'border-box', margin: '2rem auto', padding: '0 1rem' }}>
         <h1>Libreria Personale</h1>
         <p>Effettua l&apos;accesso per gestire i libri disponibili allo scambio.</p>
       </div>
@@ -311,14 +321,24 @@ export default function LibreriaPage() {
   }
 
   return (
-    <div style={{ maxWidth: 820, margin: '2rem auto', padding: '0 1rem' }}>
+    <div style={{ maxWidth: 820, width: '100%', minWidth: 0, boxSizing: 'border-box', margin: '2rem auto', padding: '0 1rem' }}>
       <h1>Libreria Personale</h1>
       <p>Gestisci i libri che metti a disposizione per lo scambio.</p>
 
-      <section style={{ border: '1px solid var(--border, #ccc)', borderRadius: 8, padding: '1rem', marginBottom: '2rem' }}>
-        <h2>Aggiungi un libro</h2>
+      <section
+        style={{
+          width: '100%',
+          minWidth: 0,
+          boxSizing: 'border-box',
+          border: '1px solid var(--border, #ccc)',
+          borderRadius: 8,
+          padding: '1.25rem',
+          marginBottom: '2rem',
+        }}
+      >
+        <h2 style={{ marginTop: 0 }}>Aggiungi un libro</h2>
 
-        <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.75rem' }}>
+        <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.9rem' }}>
           <input
             type="checkbox"
             checked={senzaIsbn}
@@ -333,15 +353,22 @@ export default function LibreriaPage() {
         </label>
 
         {!senzaIsbn && (
-          <form onSubmit={gestisciCercaIsbn} style={{ display: 'flex', gap: '0.5rem', marginBottom: '1rem' }}>
+          <form
+            onSubmit={gestisciCercaIsbn}
+            style={{ display: 'flex', gap: '0.5rem', marginBottom: '1rem', minWidth: 0 }}
+          >
             <input
               type="text"
               value={isbnInput}
               onChange={(e) => setIsbnInput(e.target.value)}
               placeholder="Inserisci ISBN-10 o ISBN-13"
-              style={{ flex: 1, padding: '0.5rem 0.75rem' }}
+              style={{ ...CAMPO_STYLE, flex: 1 }}
             />
-            <button type="submit" disabled={ricercaInCorso} style={{ padding: '0.5rem 1rem', cursor: 'pointer' }}>
+            <button
+              type="submit"
+              disabled={ricercaInCorso}
+              style={{ padding: '0.55rem 1rem', borderRadius: 6, cursor: 'pointer', flexShrink: 0 }}
+            >
               {ricercaInCorso ? 'Cerco...' : 'Cerca ISBN'}
             </button>
           </form>
@@ -378,14 +405,14 @@ export default function LibreriaPage() {
           </div>
         )}
 
-        <form onSubmit={gestisciAggiungiALibreria} style={{ display: 'grid', gap: '0.75rem' }}>
+        <form onSubmit={gestisciAggiungiALibreria} style={{ display: 'grid', gap: '0.75rem', minWidth: 0 }}>
           <input
             type="text"
             placeholder="Titolo *"
             value={form.titolo}
             onChange={(e) => gestisciCambioCampo('titolo', e.target.value)}
             required
-            style={{ padding: '0.5rem 0.75rem' }}
+            style={CAMPO_STYLE}
           />
           <input
             type="text"
@@ -393,15 +420,15 @@ export default function LibreriaPage() {
             value={form.autore}
             onChange={(e) => gestisciCambioCampo('autore', e.target.value)}
             required
-            style={{ padding: '0.5rem 0.75rem' }}
+            style={CAMPO_STYLE}
           />
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '0.75rem' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '0.75rem', minWidth: 0 }}>
             <select
               aria-label="Genere *"
               value={form.genere}
               onChange={(e) => gestisciCambioCampo('genere', e.target.value)}
               required
-              style={{ padding: '0.5rem 0.75rem' }}
+              style={CAMPO_STYLE}
             >
               {GENERI.map((g) => (
                 <option key={g} value={g}>
@@ -415,7 +442,7 @@ export default function LibreriaPage() {
               value={form.lingua}
               onChange={(e) => gestisciCambioCampo('lingua', e.target.value)}
               required
-              style={{ padding: '0.5rem 0.75rem' }}
+              style={CAMPO_STYLE}
             />
             <input
               type="text"
@@ -423,44 +450,48 @@ export default function LibreriaPage() {
               value={form.editore}
               onChange={(e) => gestisciCambioCampo('editore', e.target.value)}
               required
-              style={{ padding: '0.5rem 0.75rem' }}
+              style={CAMPO_STYLE}
             />
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '0.75rem', minWidth: 0 }}>
             <input
               type="number"
               min="1"
               placeholder="Pagine (opzionale)"
               value={form.pagine}
               onChange={(e) => gestisciCambioCampo('pagine', e.target.value)}
-              style={{ padding: '0.5rem 0.75rem' }}
+              style={CAMPO_STYLE}
             />
             <input
               type="text"
               placeholder="Formato / dimensioni (opzionale)"
               value={form.formato}
               onChange={(e) => gestisciCambioCampo('formato', e.target.value)}
-              style={{ padding: '0.5rem 0.75rem' }}
+              style={CAMPO_STYLE}
             />
           </div>
 
-          <button type="submit" disabled={salvataggioInCorso} style={{ padding: '0.6rem 1rem', cursor: 'pointer' }}>
+          <button
+            type="submit"
+            disabled={salvataggioInCorso}
+            style={{ width: '100%', boxSizing: 'border-box', padding: '0.65rem 1rem', borderRadius: 6, cursor: 'pointer' }}
+          >
             {salvataggioInCorso ? 'Salvo...' : 'Aggiungi alla Libreria Personale'}
           </button>
         </form>
 
-        {messaggio && <p style={{ color: 'seagreen', marginTop: '0.75rem' }}>{messaggio}</p>}
-        {errore && <p style={{ color: 'crimson', marginTop: '0.75rem' }}>{errore}</p>}
+        {messaggio && <p style={{ color: 'seagreen', marginTop: '0.75rem', marginBottom: 0 }}>{messaggio}</p>}
+        {errore && <p style={{ color: 'crimson', marginTop: '0.75rem', marginBottom: 0 }}>{errore}</p>}
       </section>
 
-      <section>
+      <section style={{ minWidth: 0 }}>
         <h2>Libri in scambio ({libri.length})</h2>
         {caricamentoLista ? (
           <p>Caricamento libri...</p>
         ) : libri.length === 0 ? (
           <p>Non hai ancora alcun libro nella tua Libreria Personale.</p>
         ) : (
-          <ul style={{ listStyle: 'none', padding: 0, display: 'grid', gap: '0.75rem' }}>
+          <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: '0.75rem' }}>
             {libri.map((riga) => {
               const libro = riga.catalogo_libri;
               return (
@@ -474,9 +505,10 @@ export default function LibreriaPage() {
                     justifyContent: 'space-between',
                     alignItems: 'center',
                     gap: '1rem',
+                    boxSizing: 'border-box',
                   }}
                 >
-                  <div>
+                  <div style={{ minWidth: 0 }}>
                     <strong>{libro?.titolo}</strong> — {libro?.autore}
                     <div style={{ fontSize: '0.875rem', opacity: 0.85, marginTop: '0.25rem' }}>
                       {libro?.genere || 'Vario'} · {libro?.editore} · {libro?.lingua}
@@ -488,7 +520,7 @@ export default function LibreriaPage() {
                   <button
                     type="button"
                     onClick={() => gestisciElimina(riga.id)}
-                    style={{ padding: '0.45rem 0.75rem', cursor: 'pointer' }}
+                    style={{ padding: '0.45rem 0.75rem', borderRadius: 6, cursor: 'pointer', flexShrink: 0 }}
                   >
                     Elimina
                   </button>
