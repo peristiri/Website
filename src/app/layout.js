@@ -19,8 +19,8 @@ const SCRIPT_TEMA_INIZIALE = `
 
 const VOCI_NAVIGAZIONE = [
   { href: '/', label: 'Home' },
-  { href: '/libreria', label: 'Libreria Personale' },
   { href: '/scambi', label: 'Bacheca Scambi' },
+  { href: '/libreria', label: 'Libreria Personale' },
   { href: '/informazioni', label: 'Informazioni' },
 ];
 
