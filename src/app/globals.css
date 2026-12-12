@@ -646,4 +646,98 @@ body {
 }
 
 .lp-dot--booked {
-  background-color: var(--status-booked
+  background-color: var(--status-booked);
+}
+
+.lp-book-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.lp-book-card {
+  width: 100%;
+  min-width: 0;
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 16px 18px;
+  box-shadow: 0 2px 12px var(--shadow);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+}
+
+.lp-book-meta {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.lp-book-title {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.lp-book-sub {
+  margin-top: 3px;
+  font-size: 14px;
+  color: var(--text);
+}
+
+.lp-book-details {
+  margin-top: 5px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.lp-book-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.lp-history-box {
+  width: 100%;
+  min-width: 0;
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: 0 2px 12px var(--shadow);
+  overflow: hidden;
+}
+
+.lp-history-toggle {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 18px;
+  background-color: transparent;
+  border: none;
+  color: var(--text);
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.lp-history-toggle:hover {
+  background-color: var(--bg);
+}
+
+.lp-history-body {
+  padding: 14px 18px 16px;
+  border-top: 1px solid var(--border);
+  font-size: 14px;
+  color: var(--muted);
+}
+
+                    
