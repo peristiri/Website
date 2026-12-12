@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import './globals.css';
 
 export const metadata = {
@@ -11,8 +12,17 @@ export default function RootLayout({ children }) {
       <body>
         <header className="topbar">
           <div className="topbar-inner">
-            <span className="brand">Scambio Libri Roma</span>
-            <span className="brand-sub">1 libro · 1 gettone</span>
+            <Link href="/" className="brand">
+              Scambio Libri Roma
+            </Link>
+            <nav className="nav-links">
+              <Link href="/" className="nav-link">
+                Home
+              </Link>
+              <Link href="/profilo" className="nav-link">
+                Il mio profilo
+              </Link>
+            </nav>
           </div>
         </header>
         <main className="container">{children}</main>
