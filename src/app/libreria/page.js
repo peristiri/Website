@@ -306,7 +306,7 @@ export default function LibreriaPage() {
 
   if (controlloAuth) {
     return (
-      <div style={{ maxWidth: 1180, width: '100%', boxSizing: 'border-box', margin: '1.5rem auto', padding: '0 1rem' }}>
+      <div className="lp-wrap">
         <p>Caricamento...</p>
       </div>
     );
@@ -314,7 +314,7 @@ export default function LibreriaPage() {
 
   if (!utente) {
     return (
-      <div style={{ maxWidth: 1180, width: '100%', boxSizing: 'border-box', margin: '1.5rem auto', padding: '0 1rem' }}>
+      <div className="lp-wrap">
         <h1>Libreria Personale</h1>
         <p>Effettua l&apos;accesso per gestire i libri disponibili allo scambio.</p>
       </div>
@@ -322,43 +322,115 @@ export default function LibreriaPage() {
   }
 
   return (
-    <div style={{ maxWidth: 1180, width: '100%', minWidth: 0, boxSizing: 'border-box', margin: '1.5rem auto', padding: '0 1rem' }}>
+    <div className="lp-wrap">
       <style>{`
-        .libreria-layout {
+        .lp-wrap {
+          width: 100%;
+          max-width: 1240px;
+          margin: 1.5rem auto;
+          padding: 0 1.25rem;
+          box-sizing: border-box;
+        }
+        .lp-grid {
           display: grid;
           grid-template-columns: minmax(0, 1fr);
           gap: 1.75rem;
           align-items: start;
         }
-        @media (min-width: 960px) {
-          .libreria-layout {
-            grid-template-columns: minmax(310px, 360px) minmax(0, 1fr);
+        @media (min-width: 1024px) {
+          .lp-grid {
+            grid-template-columns: 350px minmax(0, 1fr);
+            gap: 2rem;
           }
-          .libreria-form-card {
+          .lp-form-box {
             position: sticky;
             top: 1.25rem;
           }
         }
+        .lp-right-col {
+          width: 100%;
+          min-width: 0;
+          display: flex;
+          flex-direction: column;
+          gap: 1.75rem;
+        }
+        .lp-list-header {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          flex-wrap: wrap;
+          gap: 0.75rem;
+          margin-bottom: 1rem;
+        }
+        .lp-list-header h2 {
+          margin: 0;
+          white-space: nowrap;
+        }
+        .lp-legenda {
+          display: flex;
+          align-items: center;
+          gap: 1rem;
+          font-size: 0.85rem;
+          opacity: 0.85;
+          white-space: nowrap;
+        }
+        .lp-card {
+          border: 1px solid var(--border, #444);
+          border-radius: 10px;
+          padding: 1rem 1.2rem;
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          gap: 1rem;
+          box-sizing: border-box;
+          width: 100%;
+          min-width: 0;
+        }
+        .lp-card-info {
+          min-width: 0;
+          flex: 1;
+        }
+        .lp-card-actions {
+          display: flex;
+          align-items: center;
+          gap: 0.9rem;
+          flex-shrink: 0;
+        }
+        .lp-storico-btn {
+          width: 100%;
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          padding: 0.95rem 1.2rem;
+          background: transparent;
+          border: none;
+          color: inherit;
+          cursor: pointer;
+          font-size: 1rem;
+          font-weight: 600;
+          text-align: left;
+          gap: 1rem;
+        }
       `}</style>
 
       <header style={{ marginBottom: '1.5rem' }}>
-        <h1 style={{ marginBottom: '0.35rem' }}>Libreria Personale</h1>
+        <h1 style={{ margin: '0 0 0.35rem 0' }}>Libreria Personale</h1>
         <p style={{ margin: 0, opacity: 0.85 }}>
           Gestisci i libri che metti a disposizione per lo scambio e monitora quelli già prenotati.
         </p>
       </header>
 
-      <div className="libreria-layout">
-        {/* Colonna sinistra (compatta su desktop): Aggiungi un libro */}
+      <div className="lp-grid">
+        {/* Colonna sinistra: Aggiungi un libro */}
         <section
-          className="libreria-form-card"
+          className="lp-form-box"
           style={{
             width: '100%',
             minWidth: 0,
             boxSizing: 'border-box',
-            border: '1px solid var(--border, #ccc)',
+            border: '1px solid var(--border, #444)',
             borderRadius: 10,
-            padding: '1.15rem',
+            padding: '1.2rem',
           }}
         >
           <h2 style={{ marginTop: 0, marginBottom: '0.85rem', fontSize: '1.15rem' }}>
@@ -511,18 +583,18 @@ export default function LibreriaPage() {
           {errore && <p style={{ color: 'crimson', marginTop: '0.75rem', marginBottom: 0, fontSize: '0.9rem' }}>{errore}</p>}
         </section>
 
-        {/* Colonna destra (principale): Libri in scambio + Storico conclusi */}
-        <div style={{ minWidth: 0, display: 'grid', gap: '2rem' }}>
-          <section style={{ minWidth: 0 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '1rem' }}>
-              <h2 style={{ margin: 0 }}>Libri in scambio ({libri.length})</h2>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', fontSize: '0.85rem', opacity: 0.85 }}>
+        {/* Colonna destra: Libri in scambio + Storico scambi conclusi */}
+        <div className="lp-right-col">
+          <section style={{ width: '100%', minWidth: 0 }}>
+            <div className="lp-list-header">
+              <h2>Libri in scambio ({libri.length})</h2>
+              <div className="lp-legenda">
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
-                  <span style={{ width: 10, height: 10, borderRadius: '50%', background: '#16a34a', display: 'inline-block' }} />
+                  <span style={{ width: 10, height: 10, borderRadius: '50%', background: '#16a34a', display: 'inline-block', flexShrink: 0 }} />
                   Disponibile
                 </span>
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
-                  <span style={{ width: 10, height: 10, borderRadius: '50%', background: '#ea580c', display: 'inline-block' }} />
+                  <span style={{ width: 10, height: 10, borderRadius: '50%', background: '#ea580c', display: 'inline-block', flexShrink: 0 }} />
                   Prenotato
                 </span>
               </div>
@@ -531,7 +603,7 @@ export default function LibreriaPage() {
             {caricamentoLista ? (
               <p>Caricamento libri...</p>
             ) : libri.length === 0 ? (
-              <div style={{ border: '1px dashed var(--border, #ccc)', borderRadius: 10, padding: '1.5rem', opacity: 0.85 }}>
+              <div style={{ border: '1px dashed var(--border, #444)', borderRadius: 10, padding: '1.5rem', opacity: 0.85 }}>
                 Non hai ancora alcun libro nella tua Libreria Personale. Aggiungine uno dal pannello a fianco.
               </div>
             ) : (
@@ -543,20 +615,8 @@ export default function LibreriaPage() {
                   const statoColore = disponibile ? '#16a34a' : '#ea580c';
 
                   return (
-                    <li
-                      key={riga.id}
-                      style={{
-                        border: '1px solid var(--border, #ccc)',
-                        borderRadius: 10,
-                        padding: '1rem 1.15rem',
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        gap: '1rem',
-                        boxSizing: 'border-box',
-                      }}
-                    >
-                      <div style={{ minWidth: 0, flex: 1 }}>
+                    <li key={riga.id} className="lp-card">
+                      <div className="lp-card-info">
                         <div style={{ fontSize: '1.05rem', fontWeight: 600 }}>
                           {libro?.titolo}
                         </div>
@@ -571,7 +631,7 @@ export default function LibreriaPage() {
                         </div>
                       </div>
 
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', flexShrink: 0 }}>
+                      <div className="lp-card-actions">
                         <span
                           role="status"
                           aria-label={statoLabel}
@@ -582,6 +642,7 @@ export default function LibreriaPage() {
                             borderRadius: '50%',
                             background: statoColore,
                             display: 'inline-block',
+                            flexShrink: 0,
                           }}
                         />
                         <button
@@ -602,7 +663,10 @@ export default function LibreriaPage() {
           {/* Storico scambi conclusi (collassabile, chiuso di default) */}
           <section
             style={{
-              border: '1px solid var(--border, #ccc)',
+              width: '100%',
+              minWidth: 0,
+              boxSizing: 'border-box',
+              border: '1px solid var(--border, #444)',
               borderRadius: 10,
               overflow: 'hidden',
             }}
@@ -611,23 +675,10 @@ export default function LibreriaPage() {
               type="button"
               onClick={() => setStoricoAperto((prev) => !prev)}
               aria-expanded={storicoAperto}
-              style={{
-                width: '100%',
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                padding: '0.9rem 1.15rem',
-                background: 'transparent',
-                border: 'none',
-                color: 'inherit',
-                cursor: 'pointer',
-                fontSize: '1rem',
-                fontWeight: 600,
-                textAlign: 'left',
-              }}
+              className="lp-storico-btn"
             >
-              <span>Storico scambi conclusi (0)</span>
-              <span aria-hidden="true" style={{ fontSize: '0.85rem', opacity: 0.8 }}>
+              <span style={{ whiteSpace: 'nowrap' }}>Storico scambi conclusi (0)</span>
+              <span aria-hidden="true" style={{ fontSize: '0.85rem', opacity: 0.8, whiteSpace: 'nowrap', flexShrink: 0 }}>
                 {storicoAperto ? '▲ Chiudi' : '▼ Espandi'}
               </span>
             </button>
@@ -635,7 +686,7 @@ export default function LibreriaPage() {
             {storicoAperto && (
               <div
                 style={{
-                  padding: '0 1.15rem 1.1rem',
+                  padding: '0 1.2rem 1.1rem',
                   borderTop: '1px solid var(--border, rgba(128, 128, 128, 0.25))',
                   fontSize: '0.9rem',
                   opacity: 0.8,
