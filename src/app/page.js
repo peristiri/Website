@@ -1,11 +1,13 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { supabase } from '../lib/supabase';
 
 export default function HomePage() {
   const [sessione, setSessione] = useState(null);
   const [profilo, setProfilo] = useState(null);
+  const [dettagli, setDettagli] = useState(null);
   const [caricamento, setCaricamento] = useState(true);
 
   const [modalitaRegistrazione, setModalitaRegistrazione] = useState(false);
@@ -13,22 +15,22 @@ export default function HomePage() {
   const [password, setPassword] = useState('');
   const [nomeUtente, setNomeUtente] = useState('');
 
-  const [nuovoNomeUtente, setNuovoNomeUtente] = useState('');
   const [messaggio, setMessaggio] = useState('');
   const [errore, setErrore] = useState('');
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
       setSessione(session);
-      if (session) caricaProfilo(session.user.id);
+      if (session) caricaDatiUtente(session.user.id);
       else setCaricamento(false);
     });
 
     const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
       setSessione(session);
-      if (session) caricaProfilo(session.user.id);
+      if (session) caricaDatiUtente(session.user.id);
       else {
         setProfilo(null);
+        setDettagli(null);
         setCaricamento(false);
       }
     });
@@ -36,20 +38,23 @@ export default function HomePage() {
     return () => listener.subscription.unsubscribe();
   }, []);
 
-  async function caricaProfilo(userId) {
+  async function caricaDatiUtente(userId) {
     setCaricamento(true);
-    const { data, error } = await supabase
-      .from('profili')
-      .select('id, email, nome_utente, data_creazione')
-      .eq('id', userId)
-      .single();
+    const [{ data: datoProfilo }, { data: datoDettagli }] = await Promise.all([
+      supabase
+        .from('profili')
+        .select('id, nome_utente, data_creazione')
+        .eq('id', userId)
+        .single(),
+      supabase
+        .from('profili_dettagli')
+        .select('citta, quartiere, descrizione, avatar_url')
+        .eq('id', userId)
+        .maybeSingle(),
+    ]);
 
-    if (error) {
-      setErrore('Impossibile caricare il profilo.');
-    } else {
-      setProfilo(data);
-      setNuovoNomeUtente(data.nome_utente);
-    }
+    setProfilo(datoProfilo);
+    setDettagli(datoDettagli);
     setCaricamento(false);
   }
 
@@ -77,29 +82,6 @@ export default function HomePage() {
     }
   }
 
-  async function aggiornaNomeUtente(e) {
-    e.preventDefault();
-    setErrore('');
-    setMessaggio('');
-
-    if (!nuovoNomeUtente.trim()) {
-      setErrore('Il nome utente non può essere vuoto.');
-      return;
-    }
-
-    const { error } = await supabase
-      .from('profili')
-      .update({ nome_utente: nuovoNomeUtente.trim() })
-      .eq('id', profilo.id);
-
-    if (error) {
-      setErrore('Errore durante il salvataggio.');
-    } else {
-      setProfilo({ ...profilo, nome_utente: nuovoNomeUtente.trim() });
-      setMessaggio('Nome utente aggiornato.');
-    }
-  }
-
   async function esci() {
     await supabase.auth.signOut();
     setMessaggio('');
@@ -112,110 +94,115 @@ export default function HomePage() {
 
   return (
     <div className="card">
-      <h1 className="title">
-        {sessione ? 'Il tuo profilo' : modalitaRegistrazione ? 'Crea un account' : 'Bentornato'}
-      </h1>
-      <p className="subtitle">
-        {sessione
-          ? 'Gestisci i tuoi dati da lettore sulla piattaforma.'
-          : 'Scambia libri a mano nei quartieri e nelle stazioni di Roma.'}
-      </p>
-
-      {errore && <div className="alert-error">{errore}</div>}
-      {messaggio && <div className="alert-success">{messaggio}</div>}
-
       {!sessione ? (
-        <form onSubmit={gestisciAccesso}>
-          {modalitaRegistrazione && (
+        <>
+          <h1 className="title">
+            {modalitaRegistrazione ? 'Crea un account' : 'Bentornato'}
+          </h1>
+          <p className="subtitle">
+            Scambia libri a mano nei quartieri e nelle stazioni di Roma.
+          </p>
+
+          {errore && <div className="alert-error">{errore}</div>}
+          {messaggio && <div className="alert-success">{messaggio}</div>}
+
+          <form onSubmit={gestisciAccesso}>
+            {modalitaRegistrazione && (
+              <div>
+                <label className="label">Nome utente</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="Es. Marco_Roma"
+                  value={nomeUtente}
+                  onChange={(e) => setNomeUtente(e.target.value)}
+                  className="input"
+                />
+              </div>
+            )}
+
             <div>
-              <label className="label">Nome utente</label>
+              <label className="label">Email</label>
               <input
-                type="text"
+                type="email"
                 required
-                placeholder="Es. Marco_Roma"
-                value={nomeUtente}
-                onChange={(e) => setNomeUtente(e.target.value)}
+                placeholder="nome@esempio.it"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
                 className="input"
               />
             </div>
-          )}
 
-          <div>
-            <label className="label">Email</label>
-            <input
-              type="email"
-              required
-              placeholder="nome@esempio.it"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="input"
-            />
-          </div>
+            <div>
+              <label className="label">Password</label>
+              <input
+                type="password"
+                required
+                minLength={6}
+                placeholder="Minimo 6 caratteri"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="input"
+              />
+            </div>
 
-          <div>
-            <label className="label">Password</label>
-            <input
-              type="password"
-              required
-              minLength={6}
-              placeholder="Minimo 6 caratteri"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="input"
-            />
-          </div>
-
-          <button type="submit" className="btn-primary">
-            {modalitaRegistrazione ? 'Registrati' : 'Accedi'}
-          </button>
-
-          <p style={{ textAlign: 'center', fontSize: '14px', marginTop: '20px', marginBottom: 0, color: 'var(--muted)' }}>
-            {modalitaRegistrazione ? 'Hai già un account? ' : 'Non hai ancora un account? '}
-            <button
-              type="button"
-              onClick={() => {
-                setModalitaRegistrazione(!modalitaRegistrazione);
-                setErrore('');
-                setMessaggio('');
-              }}
-              className="btn-link"
-            >
-              {modalitaRegistrazione ? 'Accedi' : 'Registrati'}
+            <button type="submit" className="btn-primary">
+              {modalitaRegistrazione ? 'Registrati' : 'Accedi'}
             </button>
-          </p>
-        </form>
+
+            <p style={{ textAlign: 'center', fontSize: '14px', marginTop: '20px', marginBottom: 0, color: 'var(--muted)' }}>
+              {modalitaRegistrazione ? 'Hai già un account? ' : 'Non hai ancora un account? '}
+              <button
+                type="button"
+                onClick={() => {
+                  setModalitaRegistrazione(!modalitaRegistrazione);
+                  setErrore('');
+                  setMessaggio('');
+                }}
+                className="btn-link"
+              >
+                {modalitaRegistrazione ? 'Accedi' : 'Registrati'}
+              </button>
+            </p>
+          </form>
+        </>
       ) : (
         profilo && (
-          <div>
-            <div className="info-box">
-              <div className="info-row">
-                <span className="info-label">Email</span>
-                <strong>{profilo.email}</strong>
-              </div>
-              <div className="info-row">
-                <span className="info-label">Iscritto dal</span>
-                <strong>{new Date(profilo.data_creazione).toLocaleDateString('it-IT')}</strong>
+          <>
+            <div className="avatar-section">
+              {dettagli?.avatar_url ? (
+                <img src={dettagli.avatar_url} alt={profilo.nome_utente} className="avatar-img" />
+              ) : (
+                <div className="avatar-placeholder">
+                  {profilo.nome_utente?.charAt(0).toUpperCase()}
+                </div>
+              )}
+              <div>
+                <h1 className="title" style={{ marginBottom: '2px' }}>
+                  Ciao, {profilo.nome_utente}
+                </h1>
+                <p style={{ margin: 0, fontSize: '14px', color: 'var(--muted)' }}>
+                  {dettagli?.quartiere
+                    ? `${dettagli.citta || 'Roma'} · ${dettagli.quartiere}`
+                    : 'Quartiere di scambio non ancora impostato'}
+                </p>
               </div>
             </div>
 
-            <form onSubmit={aggiornaNomeUtente}>
-              <label className="label">Nome utente</label>
-              <input
-                type="text"
-                required
-                value={nuovoNomeUtente}
-                onChange={(e) => setNuovoNomeUtente(e.target.value)}
-                className="input"
-              />
-              <button type="submit" className="btn-primary">
-                Salva modifiche
-              </button>
-            </form>
+            {dettagli?.descrizione && (
+              <p style={{ fontSize: '14px', marginTop: 0, marginBottom: '20px', color: 'var(--text)' }}>
+                {dettagli.descrizione}
+              </p>
+            )}
+
+            <Link href="/profilo" className="btn-primary">
+              Modifica profilo e quartiere
+            </Link>
 
             <button type="button" onClick={esci} className="btn-secondary">
               Esci dall&apos;account
             </button>
-          </div>
+          </>
         )
       )}
     </div>
