@@ -24,7 +24,7 @@ body {
 .topbar {
   border-bottom: 1px solid var(--border);
   background-color: var(--surface);
-  padding: 16px 24px;
+  padding: 14px 24px;
 }
 
 .topbar-inner {
@@ -33,6 +33,7 @@ body {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 16px;
 }
 
 .brand {
@@ -40,17 +41,30 @@ body {
   font-size: 20px;
   font-weight: 700;
   color: var(--accent);
+  text-decoration: none;
   letter-spacing: -0.01em;
 }
 
-.brand-sub {
-  font-size: 13px;
+.nav-links {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+.nav-link {
+  font-size: 14px;
+  font-weight: 500;
   color: var(--muted);
+  text-decoration: none;
+}
+
+.nav-link:hover {
+  color: var(--accent);
 }
 
 .container {
-  max-width: 460px;
-  margin: 48px auto;
+  max-width: 520px;
+  margin: 40px auto;
   padding: 0 16px;
 }
 
@@ -84,7 +98,9 @@ body {
   margin-bottom: 6px;
 }
 
-.input {
+.input,
+.select,
+.textarea {
   width: 100%;
   padding: 10px 12px;
   margin-bottom: 18px;
@@ -92,17 +108,82 @@ body {
   border-radius: 8px;
   background-color: #ffffff;
   font-size: 15px;
+  font-family: inherit;
   color: var(--text);
   transition: border-color 0.15s ease;
 }
 
-.input:focus {
+.textarea {
+  resize: vertical;
+  min-height: 88px;
+  margin-bottom: 6px;
+}
+
+.input:focus,
+.select:focus,
+.textarea:focus {
   outline: none;
   border-color: var(--accent);
 }
 
+.char-count {
+  font-size: 12px;
+  color: var(--muted);
+  text-align: right;
+  margin-bottom: 18px;
+}
+
+.grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+@media (max-width: 480px) {
+  .grid-2 {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+}
+
+.avatar-section {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 24px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--border);
+}
+
+.avatar-img {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 1px solid var(--border);
+  background-color: var(--bg);
+}
+
+.avatar-placeholder {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  background-color: var(--bg);
+  border: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: Georgia, serif;
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
 .btn-primary {
+  display: inline-block;
   width: 100%;
+  text-align: center;
   padding: 11px 16px;
   background-color: var(--accent);
   color: #ffffff;
@@ -110,12 +191,18 @@ body {
   border-radius: 8px;
   font-size: 15px;
   font-weight: 600;
+  text-decoration: none;
   cursor: pointer;
   transition: background-color 0.15s ease;
 }
 
 .btn-primary:hover {
   background-color: var(--accent-hover);
+}
+
+.btn-primary:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 .btn-secondary {
