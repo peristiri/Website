@@ -1,10 +1,10 @@
 'use client';
 
-import { useEffect, useState, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { supabase } from '../../lib/supabase';
 
-const GENERI_FILTRO = [
-  'Tutti',
+const GENERI = [
+  'Tutti i generi',
   'Narrativa',
   'Fantasy',
   'Fantascienza',
@@ -21,221 +21,268 @@ const GENERI_FILTRO = [
   'Vario',
 ];
 
-export default function BachecaScambiPage() {
-  const [elementi, setElementi] = useState([]);
+export default function ScambiPage() {
+  const [utenteId, setUtenteId] = useState(null);
+  const [annunci, setAnnunci] = useState([]);
   const [caricamento, setCaricamento] = useState(true);
   const [errore, setErrore] = useState('');
 
-  const [genereFiltro, setGenereFiltro] = useState('Tutti');
-  const [titoloFiltro, setTitoloFiltro] = useState('');
-  const [autoreFiltro, setAutoreFiltro] = useState('');
-  const [editoreFiltro, setEditoreFiltro] = useState('');
+  const [testoRicerca, setTestoRicerca] = useState('');
+  const [genereSelezionato, setGenereSelezionato] = useState('Tutti i generi');
   const [linguaFiltro, setLinguaFiltro] = useState('');
-  const [isbnFiltro, setIsbnFiltro] = useState('');
+  const [soloAltriUtenti, setSoloAltriUtenti] = useState(false);
 
-  useEffect(() => {
-    let attivo = true;
-    async function caricaDisponibili() {
-      setCaricamento(true);
-      setErrore('');
-      try {
-        const { data, error } = await supabase
-          .from('libreria_utente')
-          .select(`
+  const caricaBacheca = useCallback(async () => {
+    setCaricamento(true);
+    setErrore('');
+    try {
+      const { data, error } = await supabase
+        .from('libreria_utente')
+        .select(`
+          id,
+          utente_id,
+          disponibile,
+          data_aggiunta,
+          catalogo_libri (
             id,
-            utente_id,
-            disponibile,
-            data_aggiunta,
-            catalogo_libri (
-              id,
-              isbn,
-              origine,
-              titolo,
-              autore,
-              genere,
-              lingua,
-              editore,
-              pagine,
-              formato
-            )
-          `)
-          .eq('disponibile', true)
-          .order('data_aggiunta', { ascending: false });
+            isbn,
+            titolo,
+            autore,
+            genere,
+            lingua,
+            editore,
+            pagine,
+            formato
+          ),
+          profili (
+            nome_utente
+          )
+        `)
+        .eq('disponibile', true)
+        .order('data_aggiunta', { ascending: false });
 
-        if (error) throw error;
-        if (attivo) {
-          setElementi(data || []);
-        }
-      } catch (err) {
-        if (attivo) {
-          setErrore(err.message || 'Errore nel caricamento degli scambi disponibili.');
-        }
-      } finally {
-        if (attivo) {
-          setCaricamento(false);
-        }
-      }
+      if (error) throw error;
+      setAnnunci(data || []);
+    } catch (err) {
+      setErrore(err.message || 'Impossibile caricare la Bacheca Scambi.');
+    } finally {
+      setCaricamento(false);
     }
-
-    caricaDisponibili();
-    return () => {
-      attivo = false;
-    };
   }, []);
 
-  const risultatiFiltrati = useMemo(() => {
-    const t = titoloFiltro.trim().toLowerCase();
-    const a = autoreFiltro.trim().toLowerCase();
-    const e = editoreFiltro.trim().toLowerCase();
-    const l = linguaFiltro.trim().toLowerCase();
-    const i = isbnFiltro.replace(/[^0-9Xx]/g, '').toLowerCase();
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      setUtenteId(session?.user?.id || null);
+    });
 
-    return elementi.filter((riga) => {
-      const libro = riga.catalogo_libri;
-      if (!libro || riga.disponibile !== true) return false;
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+      setUtenteId(session?.user?.id || null);
+    });
 
-      if (genereFiltro !== 'Tutti' && (libro.genere || 'Vario') !== genereFiltro) {
+    caricaBacheca();
+
+    return () => {
+      listener.subscription.unsubscribe();
+    };
+  }, [caricaBacheca]);
+
+  const annunciFiltrati = useMemo(() => {
+    const query = testoRicerca.trim().toLowerCase();
+    const linguaQuery = linguaFiltro.trim().toLowerCase();
+
+    return annunci.filter((riga) => {
+      if (soloAltriUtenti && utenteId && riga.utente_id === utenteId) {
         return false;
       }
-      if (t && !(libro.titolo || '').toLowerCase().includes(t)) return false;
-      if (a && !(libro.autore || '').toLowerCase().includes(a)) return false;
-      if (e && !(libro.editore || '').toLowerCase().includes(e)) return false;
-      if (l && !(libro.lingua || '').toLowerCase().includes(l)) return false;
-      if (i && !(libro.isbn || '').toLowerCase().includes(i)) return false;
+
+      const libro = riga.catalogo_libri;
+      if (!libro) return false;
+
+      if (
+        genereSelezionato !== 'Tutti i generi' &&
+        (libro.genere || 'Vario') !== genereSelezionato
+      ) {
+        return false;
+      }
+
+      if (linguaQuery && !(libro.lingua || '').toLowerCase().includes(linguaQuery)) {
+        return false;
+      }
+
+      if (query) {
+        const titolo = (libro.titolo || '').toLowerCase();
+        const autore = (libro.autore || '').toLowerCase();
+        const editore = (libro.editore || '').toLowerCase();
+        const isbn = (libro.isbn || '').toLowerCase();
+        const matches =
+          titolo.includes(query) ||
+          autore.includes(query) ||
+          editore.includes(query) ||
+          isbn.includes(query);
+        if (!matches) return false;
+      }
 
       return true;
     });
-  }, [elementi, genereFiltro, titoloFiltro, autoreFiltro, editoreFiltro, linguaFiltro, isbnFiltro]);
+  }, [annunci, testoRicerca, genereSelezionato, linguaFiltro, soloAltriUtenti, utenteId]);
 
   function resetFiltri() {
-    setGenereFiltro('Tutti');
-    setTitoloFiltro('');
-    setAutoreFiltro('');
-    setEditoreFiltro('');
+    setTestoRicerca('');
+    setGenereSelezionato('Tutti i generi');
     setLinguaFiltro('');
-    setIsbnFiltro('');
+    setSoloAltriUtenti(false);
   }
 
   return (
-    <div style={{ maxWidth: 920, margin: '2rem auto', padding: '0 1rem' }}>
-      <h1>Bacheca Scambi</h1>
-      <p>Libri attualmente disponibili allo scambio e non prenotati.</p>
+    <div className="lp-page">
+      <header className="lp-header">
+        <h1>Bacheca Scambi</h1>
+        <p>Esplora i libri disponibili nella community e filtra per titolo, autore, genere o lingua.</p>
+      </header>
 
-      <section
-        style={{
-          border: '1px solid var(--border, #ccc)',
-          borderRadius: 8,
-          padding: '1rem',
-          marginBottom: '2rem',
-          display: 'grid',
-          gap: '0.75rem',
-        }}
-      >
-        <h2>Filtri di ricerca</h2>
+      {errore && <div className="alert-error">{errore}</div>}
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '0.75rem' }}>
-          <select
-            aria-label="Genere"
-            value={genereFiltro}
-            onChange={(e) => setGenereFiltro(e.target.value)}
-            style={{ padding: '0.5rem 0.75rem' }}
-          >
-            {GENERI_FILTRO.map((g) => (
-              <option key={g} value={g}>
-                {g === 'Tutti' ? 'Tutti i generi' : g}
-              </option>
-            ))}
-          </select>
+      <div className="lp-grid">
+        {/* Pannello filtri a sinistra */}
+        <aside className="lp-form-panel" aria-label="Filtri di ricerca">
+          <h2>Filtra libri</h2>
 
-          <input
-            type="text"
-            placeholder="Titolo"
-            value={titoloFiltro}
-            onChange={(e) => setTitoloFiltro(e.target.value)}
-            style={{ padding: '0.5rem 0.75rem' }}
-          />
+          <div className="lp-form-stack">
+            <div>
+              <label htmlFor="ricerca-libro" className="label">
+                Titolo, autore, editore o ISBN
+              </label>
+              <input
+                id="ricerca-libro"
+                type="text"
+                value={testoRicerca}
+                onChange={(e) => setTestoRicerca(e.target.value)}
+                placeholder="Es. Calvino, Fantascienza..."
+                className="field-input"
+              />
+            </div>
 
-          <input
-            type="text"
-            placeholder="Autore"
-            value={autoreFiltro}
-            onChange={(e) => setAutoreFiltro(e.target.value)}
-            style={{ padding: '0.5rem 0.75rem' }}
-          />
+            <div>
+              <label htmlFor="filtro-genere" className="label">
+                Genere
+              </label>
+              <select
+                id="filtro-genere"
+                value={genereSelezionato}
+                onChange={(e) => setGenereSelezionato(e.target.value)}
+                className="field-input"
+              >
+                {GENERI.map((g) => (
+                  <option key={g} value={g}>
+                    {g}
+                  </option>
+                ))}
+              </select>
+            </div>
 
-          <input
-            type="text"
-            placeholder="Editore"
-            value={editoreFiltro}
-            onChange={(e) => setEditoreFiltro(e.target.value)}
-            style={{ padding: '0.5rem 0.75rem' }}
-          />
+            <div>
+              <label htmlFor="filtro-lingua" className="label">
+                Lingua
+              </label>
+              <input
+                id="filtro-lingua"
+                type="text"
+                value={linguaFiltro}
+                onChange={(e) => setLinguaFiltro(e.target.value)}
+                placeholder="Es. Italiano, Inglese"
+                className="field-input"
+              />
+            </div>
 
-          <input
-            type="text"
-            placeholder="Lingua"
-            value={linguaFiltro}
-            onChange={(e) => setLinguaFiltro(e.target.value)}
-            style={{ padding: '0.5rem 0.75rem' }}
-          />
+            {utenteId && (
+              <label className="lp-legend-item" style={{ marginTop: 4, cursor: 'pointer' }}>
+                <input
+                  type="checkbox"
+                  checked={soloAltriUtenti}
+                  onChange={(e) => setSoloAltriUtenti(e.target.checked)}
+                />
+                Escludi i miei libri
+              </label>
+            )}
 
-          <input
-            type="text"
-            placeholder="ISBN"
-            value={isbnFiltro}
-            onChange={(e) => setIsbnFiltro(e.target.value)}
-            style={{ padding: '0.5rem 0.75rem' }}
-          />
-        </div>
+            <button
+              type="button"
+              onClick={resetFiltri}
+              className="btn-compact"
+              style={{ width: '100%', marginTop: 6 }}
+            >
+              Reimposta filtri
+            </button>
+          </div>
+        </aside>
 
-        <div>
-          <button type="button" onClick={resetFiltri} style={{ padding: '0.45rem 0.85rem', cursor: 'pointer' }}>
-            Azzera filtri
-          </button>
-        </div>
-      </section>
+        {/* Elenco libri disponibili */}
+        <section className="lp-content-col" style={{ gap: 14 }}>
+          <div className="lp-section-head">
+            <h2>Libri disponibili ({annunciFiltrati.length})</h2>
+            <span className="lp-legend-item" style={{ fontSize: 13, color: 'var(--muted)' }}>
+              <span className="lp-dot lp-dot--available" />
+              Disponibile per lo scambio
+            </span>
+          </div>
 
-      <section>
-        <h2>Disponibili ({risultatiFiltrati.length})</h2>
+          {caricamento ? (
+            <p>Caricamento bacheca...</p>
+          ) : annunciFiltrati.length === 0 ? (
+            <div className="lp-book-card" style={{ borderStyle: 'dashed', color: 'var(--muted)' }}>
+              Nessun libro disponibile corrisponde ai filtri selezionati.
+            </div>
+          ) : (
+            <ul className="lp-book-list">
+              {annunciFiltrati.map((riga) => {
+                const libro = riga.catalogo_libri;
+                const proprietario = riga.profili?.nome_utente || 'Lettore della community';
+                const isMioLibro = Boolean(utenteId && riga.utente_id === utenteId);
 
-        {caricamento ? (
-          <p>Caricamento libri disponibili...</p>
-        ) : errore ? (
-          <p style={{ color: 'crimson' }}>{errore}</p>
-        ) : risultatiFiltrati.length === 0 ? (
-          <p>Nessun libro disponibile corrisponde ai filtri selezionati.</p>
-        ) : (
-          <ul style={{ listStyle: 'none', padding: 0, display: 'grid', gap: '0.85rem' }}>
-            {risultatiFiltrati.map((riga) => {
-              const libro = riga.catalogo_libri;
-              return (
-                <li
-                  key={riga.id}
-                  style={{
-                    border: '1px solid var(--border, #ccc)',
-                    borderRadius: 8,
-                    padding: '1rem',
-                    display: 'grid',
-                    gap: '0.35rem',
-                  }}
-                >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: '1rem' }}>
-                    <strong>{libro?.titolo}</strong>
-                    <span>Disponibile</span>
-                  </div>
-                  <div>Autore: {libro?.autore || '—'}</div>
-                  <div style={{ fontSize: '0.9rem', opacity: 0.9 }}>
-                    Genere: <strong>{libro?.genere || 'Vario'}</strong> · Editore: {libro?.editore || '—'} · Lingua: {libro?.lingua || '—'}
-                  </div>
-                  <div style={{ fontSize: '0.85rem', opacity: 0.8 }}>
-                    Pagine: {libro?.pagine ?? '—'} · Formato: {libro?.formato || '—'} · ISBN: {libro?.isbn || 'Senza ISBN'} · Scheda: {libro?.origine || '—'}
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </section>
+                return (
+                  <li key={riga.id} className="lp-book-card">
+                    <div className="lp-book-meta">
+                      <div className="lp-book-title">{libro?.titolo}</div>
+                      <div className="lp-book-sub">
+                        {libro?.autore} · <strong>{libro?.genere || 'Vario'}</strong>
+                      </div>
+                      <div className="lp-book-details">
+                        {libro?.editore} · {libro?.lingua}
+                        {libro?.pagine ? ` · ${libro.pagine} pp.` : ''}
+                        {libro?.formato ? ` · ${libro.formato}` : ''}
+                      </div>
+                      <div className="lp-book-details" style={{ marginTop: 6 }}>
+                        Proposto da <strong>{proprietario}</strong>
+                        {isMioLibro ? ' (tuo libro)' : ''}
+                      </div>
+                    </div>
+
+                    <div className="lp-book-actions">
+                      <span
+                        role="status"
+                        aria-label="Disponibile"
+                        title="Disponibile"
+                        className="lp-dot lp-dot--available"
+                      />
+                      {!isMioLibro && (
+                        <button
+                          type="button"
+                          disabled
+                          title="Funzionalità di richiesta scambio in arrivo"
+                          className="btn-compact"
+                          style={{ opacity: 0.7 }}
+                        >
+                          Richiedi scambio
+                        </button>
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+      </div>
     </div>
   );
 }
