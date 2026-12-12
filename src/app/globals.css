@@ -90,9 +90,9 @@ body {
 }
 
 .theme-toggle {
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
+  height: 30px;
+  padding: 0 13px;
+  border-radius: 999px;
   border: 1px solid var(--border);
   background-color: var(--bg);
   color: var(--text);
@@ -100,8 +100,7 @@ body {
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  padding: 0;
-  transition: border-color 0.15s ease, color 0.15s ease;
+  transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
 }
 
 .theme-toggle:hover {
