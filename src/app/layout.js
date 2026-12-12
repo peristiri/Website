@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { supabase } from '../lib/supabase';
 import './globals.css';
 
@@ -16,11 +17,19 @@ const SCRIPT_TEMA_INIZIALE = `
 })();
 `;
 
+const VOCI_NAVIGAZIONE = [
+  { href: '/', label: 'Home' },
+  { href: '/libreria', label: 'Libreria' },
+  { href: '/test-isbn', label: 'Test ISBN' },
+];
+
 export default function RootLayout({ children }) {
+  const pathname = usePathname();
   const [autenticato, setAutenticato] = useState(false);
   const [avatarUrl, setAvatarUrl] = useState('');
   const [iniziale, setIniziale] = useState('?');
   const [tema, setTema] = useState('light');
+  const [sidebarAperta, setSidebarAperta] = useState(true);
 
   const caricaDatiUtente = useCallback(async (uid) => {
     if (!uid) {
@@ -52,6 +61,10 @@ export default function RootLayout({ children }) {
       document.documentElement.getAttribute('data-theme') || 'light';
     setTema(temaAttuale);
 
+    if (window.innerWidth < 768) {
+      setSidebarAperta(false);
+    }
+
     supabase.auth.getSession().then(({ data: { session } }) => {
       setAutenticato(Boolean(session));
       caricaDatiUtente(session?.user?.id);
@@ -65,7 +78,7 @@ export default function RootLayout({ children }) {
     const gestisciAggiornamentoProfilo = () => {
       supabase.auth.getSession().then(({ data: { session } }) => {
         if (session?.user?.id) {
-          caricaDatiUtente(session.user.id);
+          caricaDatiUtente(session.user?.id);
         }
       });
     };
@@ -95,20 +108,32 @@ export default function RootLayout({ children }) {
       <body>
         <header className="topbar">
           <div className="topbar-inner">
-            <Link href="/" className="brand">
-              Scambio Libri Roma
-            </Link>
-            <nav className="nav-links">
-              <Link href="/" className="nav-link">
-                Home
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+              <button
+                type="button"
+                onClick={() => setSidebarAperta((prev) => !prev)}
+                aria-expanded={sidebarAperta}
+                aria-label={sidebarAperta ? 'Chiudi menu laterale' : 'Apri menu laterale'}
+                title={sidebarAperta ? 'Chiudi menu laterale' : 'Apri menu laterale'}
+                style={{
+                  background: 'transparent',
+                  border: '1px solid currentColor',
+                  borderRadius: 6,
+                  padding: '0.35rem 0.6rem',
+                  cursor: 'pointer',
+                  color: 'inherit',
+                  fontSize: '1rem',
+                  lineHeight: 1,
+                }}
+              >
+                ☰
+              </button>
+              <Link href="/" className="brand">
+                Scambio Libri Roma
               </Link>
-              <Link href="/libreria" className="nav-link">
-                Libreria
-              </Link>
-              <Link href="/test-isbn" className="topbar-test-link">
-                Test ISBN
-              </Link>
+            </div>
 
+            <div className="nav-links">
               <button
                 type="button"
                 role="switch"
@@ -152,10 +177,63 @@ export default function RootLayout({ children }) {
                   Accedi
                 </Link>
               )}
-            </nav>
+            </div>
           </div>
         </header>
-        <main className="container">{children}</main>
+
+        <div
+          style={{
+            display: 'flex',
+            minHeight: 'calc(100vh - 60px)',
+          }}
+        >
+          {sidebarAperta && (
+            <aside
+              aria-label="Navigazione principale"
+              style={{
+                width: 220,
+                flexShrink: 0,
+                borderRight: '1px solid var(--border, rgba(128, 128, 128, 0.25))',
+                padding: '1.25rem 0.9rem',
+              }}
+            >
+              <nav style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                {VOCI_NAVIGAZIONE.map((voce) => {
+                  const attiva =
+                    voce.href === '/'
+                      ? pathname === '/'
+                      : pathname.startsWith(voce.href);
+
+                  return (
+                    <Link
+                      key={voce.href}
+                      href={voce.href}
+                      onClick={() => {
+                        if (window.innerWidth < 768) {
+                          setSidebarAperta(false);
+                        }
+                      }}
+                      className="nav-link"
+                      style={{
+                        display: 'block',
+                        padding: '0.55rem 0.75rem',
+                        borderRadius: 6,
+                        fontWeight: attiva ? 600 : 400,
+                        background: attiva ? 'rgba(128, 128, 128, 0.14)' : 'transparent',
+                      }}
+                    >
+                      {voce.label}
+                    </Link>
+                  );
+                })}
+              </nav>
+            </aside>
+          )}
+
+          <main className="container" style={{ flex: 1 }}>
+            {children}
+          </main>
+        </div>
       </body>
     </html>
   );
