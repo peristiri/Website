@@ -27,8 +27,6 @@ export default function LibreriaPage() {
   const [modificatoManualmente, setModificatoManualmente] = useState(false);
 
   const [form, setForm] = useState(FORM_VUOTO);
-  const [condizioni, setCondizioni] = useState('Buone');
-  const [note, setNote] = useState('');
 
   const [salvataggioInCorso, setSalvataggioInCorso] = useState(false);
   const [errore, setErrore] = useState('');
@@ -42,8 +40,6 @@ export default function LibreriaPage() {
         .from('libreria_utente')
         .select(`
           id,
-          condizioni,
-          note,
           disponibile,
           data_aggiunta,
           catalogo_libri (
@@ -230,8 +226,6 @@ export default function LibreriaPage() {
         .insert({
           utente_id: utente.id,
           catalogo_libro_id: catalogoLibroId,
-          condizioni: condizioni.trim() || null,
-          note: note.trim() || null,
           disponibile: true,
         });
 
@@ -244,7 +238,6 @@ export default function LibreriaPage() {
 
       setMessaggio('Libro aggiunto alla tua Libreria!');
       setForm(FORM_VUOTO);
-      setNote('');
       setEsitoApi(null);
       setSchedaSelezionata(null);
       setModificatoManualmente(false);
@@ -414,22 +407,6 @@ export default function LibreriaPage() {
               style={{ padding: '0.5rem 0.75rem' }}
             />
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
-            <input
-              type="text"
-              placeholder="Condizioni copia (es. Come nuovo, Buone)"
-              value={condizioni}
-              onChange={(e) => setCondizioni(e.target.value)}
-              style={{ padding: '0.5rem 0.75rem' }}
-            />
-            <input
-              type="text"
-              placeholder="Note per lo scambio (opzionale)"
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              style={{ padding: '0.5rem 0.75rem' }}
-            />
-          </div>
 
           <button type="submit" disabled={salvataggioInCorso} style={{ padding: '0.6rem 1rem', cursor: 'pointer' }}>
             {salvataggioInCorso ? 'Salvo...' : 'Aggiungi alla mia Libreria'}
@@ -469,11 +446,7 @@ export default function LibreriaPage() {
                       {libro?.editore} · {libro?.lingua}
                       {libro?.pagine ? ` · ${libro.pagine} pp.` : ''}
                       {libro?.isbn ? ` · ISBN ${libro.isbn}` : ' · Senza ISBN'}
-                      {riga.condizioni ? ` · Condizioni: ${riga.condizioni}` : ''}
                     </div>
-                    {riga.note && (
-                      <div style={{ fontSize: '0.85rem', marginTop: '0.2rem' }}>Note: {riga.note}</div>
-                    )}
                   </div>
                   <button
                     type="button"
