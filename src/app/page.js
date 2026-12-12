@@ -7,14 +7,17 @@ import { BENVENUTO_HOME, NOVITA_SITO } from '../data/contenutiHome';
 
 export default function HomePage() {
   const [sessione, setSessione] = useState(null);
+  const [controlloSessione, setControlloSessione] = useState(true);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
       setSessione(session);
+      setControlloSessione(false);
     });
 
     const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
       setSessione(session);
+      setControlloSessione(false);
     });
 
     return () => listener.subscription.unsubscribe();
@@ -24,15 +27,17 @@ export default function HomePage() {
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
       <section className="card">
         <h1 className="title">{BENVENUTO_HOME.titolo}</h1>
-        <p style={{ marginTop: '12px', marginBottom: '24px', whiteSpace: 'pre-line' }}>
+        <p
+          style={{
+            marginTop: '12px',
+            marginBottom: !controlloSessione && !sessione ? '24px' : 0,
+            whiteSpace: 'pre-line',
+          }}
+        >
           {BENVENUTO_HOME.testo}
         </p>
 
-        {sessione ? (
-          <Link href="/profilo" className="btn-primary">
-            Vai al mio profilo
-          </Link>
-        ) : (
+        {!controlloSessione && !sessione && (
           <Link href="/accedi" className="btn-primary">
             Accedi o registrati
           </Link>
