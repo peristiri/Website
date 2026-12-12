@@ -3,6 +3,8 @@ import { createClient } from '@supabase/supabase-js';
 
 export const dynamic = 'force-dynamic';
 
+const USER_AGENT = 'ScambioLibriRoma/1.0 (catalogo-isbn)';
+
 function getSupabaseClient() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key =
@@ -42,6 +44,11 @@ const MAPPA_LINGUE = {
   ell: 'Greco',
 };
 
+function pulisciTesto(val) {
+  if (!val) return '';
+  return String(val).replace(/\s+/g, ' ').trim();
+}
+
 function normalizzaIsbn(raw) {
   if (!raw) return '';
   return String(raw).replace(/[^0-9Xx]/g, '').toUpperCase();
@@ -58,55 +65,96 @@ function normalizzaLingua(codice) {
   return MAPPA_LINGUE[base] || pulito.toUpperCase();
 }
 
+function estraiNomiAutori(lista) {
+  if (!Array.isArray(lista)) return [];
+  const nomi = [];
+  for (const item of lista.slice(0, 4)) {
+    const nome = pulisciTesto(typeof item === 'string' ? item : item && item.name);
+    if (nome && !nomi.includes(nome)) {
+      nomi.push(nome);
+    }
+  }
+  return nomi;
+}
+
+async function fetchJsonSicuro(url, extraHeaders) {
+  const headers = Object.assign({ 'User-Agent': USER_AGENT }, extraHeaders || {});
+  const res = await fetch(url, {
+    headers,
+    signal: AbortSignal.timeout(6000),
+    next: { revalidate: 86400 },
+  });
+  if (!res.ok) return null;
+  return res.json();
+}
+
+async function recuperaAutoriDaRiferimenti(riferimenti) {
+  if (!Array.isArray(riferimenti) || riferimenti.length === 0) return [];
+  const nomi = [];
+
+  for (const ref of riferimenti.slice(0, 3)) {
+    const key = ref && (ref.key || (ref.author && ref.author.key));
+    if (!key) continue;
+    try {
+      const datiAutore = await fetchJsonSicuro('https://openlibrary.org' + key + '.json');
+      const nome = pulisciTesto(datiAutore && datiAutore.name);
+      if (nome && !nomi.includes(nome)) {
+        nomi.push(nome);
+      }
+    } catch (_e) {}
+  }
+
+  return nomi;
+}
+
 async function cercaSuOpenLibrary(isbn) {
   try {
-    const endpoint = 'https://openlibrary.org/isbn/' + encodeURIComponent(isbn) + '.json';
-    const res = await fetch(endpoint, {
-      headers: {
-        'User-Agent': 'ScambioLibriRoma/1.0 (catalogo-isbn)',
-      },
-      next: { revalidate: 86400 },
-    });
+    const libro = await fetchJsonSicuro(
+      'https://openlibrary.org/isbn/' + encodeURIComponent(isbn) + '.json'
+    );
+    if (!libro) return null;
 
-    if (!res.ok) return null;
-    const libro = await res.json();
-
-    const autori = [];
-    if (Array.isArray(libro.authors)) {
-      for (const a of libro.authors.slice(0, 3)) {
-        if (a && a.key) {
-          try {
-            const autoreUrl = 'https://openlibrary.org' + a.key + '.json';
-            const resAutore = await fetch(autoreUrl, {
-              headers: {
-                'User-Agent': 'ScambioLibriRoma/1.0 (catalogo-isbn)',
-              },
-              next: { revalidate: 86400 },
-            });
-            if (resAutore.ok) {
-              const datiAutore = await resAutore.json();
-              if (datiAutore && datiAutore.name) autori.push(datiAutore.name);
-            }
-          } catch (_e) {}
-        }
-      }
+    let autori = estraiNomiAutori(libro.authors);
+    if (autori.length === 0 && Array.isArray(libro.authors)) {
+      autori = await recuperaAutoriDaRiferimenti(libro.authors);
     }
 
-    const codiceLingua = Array.isArray(libro.languages) && libro.languages[0] && libro.languages[0].key
-      ? libro.languages[0].key
-      : '';
+    if (autori.length === 0 && Array.isArray(libro.works) && libro.works[0] && libro.works[0].key) {
+      try {
+        const work = await fetchJsonSicuro('https://openlibrary.org' + libro.works[0].key + '.json');
+        if (work) {
+          autori = estraiNomiAutori(work.authors);
+          if (autori.length === 0 && Array.isArray(work.authors)) {
+            autori = await recuperaAutoriDaRiferimenti(work.authors);
+          }
+        }
+      } catch (_e) {}
+    }
+
+    let codiceLingua = '';
+    if (Array.isArray(libro.languages) && libro.languages[0] && libro.languages[0].key) {
+      codiceLingua = libro.languages[0].key;
+    } else if (Array.isArray(libro.works) && libro.works[0] && libro.works[0].key) {
+      try {
+        const work = await fetchJsonSicuro('https://openlibrary.org' + libro.works[0].key + '.json');
+        if (work && Array.isArray(work.languages) && work.languages[0] && work.languages[0].key) {
+          codiceLingua = work.languages[0].key;
+        }
+      } catch (_e) {}
+    }
+
+    const pagineRaw = Number(libro.number_of_pages);
+    const pagine = Number.isInteger(pagineRaw) && pagineRaw > 0 ? pagineRaw : null;
 
     return {
-      titolo: libro.title ? String(libro.title).trim() : '',
+      titolo: pulisciTesto(libro.title),
       autore: autori.join(', '),
       lingua: normalizzaLingua(codiceLingua),
       editore: Array.isArray(libro.publishers) && libro.publishers[0]
-        ? String(libro.publishers[0]).trim()
+        ? pulisciTesto(libro.publishers[0])
         : '',
-      pagine: Number.isInteger(libro.number_of_pages) && libro.number_of_pages > 0
-        ? libro.number_of_pages
-        : null,
-      formato: libro.physical_dimensions ? String(libro.physical_dimensions).trim() : '',
+      pagine,
+      formato: pulisciTesto(libro.physical_dimensions),
     };
   } catch (_e) {
     return null;
@@ -115,34 +163,35 @@ async function cercaSuOpenLibrary(isbn) {
 
 async function cercaSuGoogleBooks(isbn) {
   try {
-    const endpoint = 'https://www.googleapis.com/books/v1/volumes?q=isbn:' + encodeURIComponent(isbn);
-    const res = await fetch(endpoint, { next: { revalidate: 86400 } });
-
-    if (!res.ok) return null;
-    const dati = await res.json();
+    const dati = await fetchJsonSicuro(
+      'https://www.googleapis.com/books/v1/volumes?q=isbn:' + encodeURIComponent(isbn)
+    );
     const info = dati && dati.items && dati.items[0] && dati.items[0].volumeInfo;
     if (!info) return null;
 
     let formato = '';
     if (info.dimensions) {
       const parti = [
-        info.dimensions.height,
-        info.dimensions.width,
-        info.dimensions.thickness,
+        pulisciTesto(info.dimensions.height),
+        pulisciTesto(info.dimensions.width),
+        pulisciTesto(info.dimensions.thickness),
       ].filter(Boolean);
       if (parti.length > 0) {
         formato = parti.join(' x ');
       }
     }
 
+    const pagineRaw = Number(info.pageCount);
+    const pagine = Number.isInteger(pagineRaw) && pagineRaw > 0 ? pagineRaw : null;
+
+    const autori = estraiNomiAutori(info.authors);
+
     return {
-      titolo: info.title ? String(info.title).trim() : '',
-      autore: Array.isArray(info.authors) ? info.authors.join(', ') : '',
+      titolo: pulisciTesto(info.title),
+      autore: autori.join(', '),
       lingua: normalizzaLingua(info.language),
-      editore: info.publisher ? String(info.publisher).trim() : '',
-      pagine: Number.isInteger(info.pageCount) && info.pageCount > 0
-        ? info.pageCount
-        : null,
+      editore: pulisciTesto(info.publisher),
+      pagine,
       formato,
     };
   } catch (_e) {
