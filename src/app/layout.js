@@ -1,12 +1,25 @@
+'use client';
+
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { supabase } from '../lib/supabase';
 import './globals.css';
 
-export const metadata = {
-  title: 'Scambio Libri Roma',
-  description: 'Piattaforma di scambio libri a mano su Roma',
-};
-
 export default function RootLayout({ children }) {
+  const [autenticato, setAutenticato] = useState(false);
+
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      setAutenticato(Boolean(session));
+    });
+
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+      setAutenticato(Boolean(session));
+    });
+
+    return () => listener.subscription.unsubscribe();
+  }, []);
+
   return (
     <html lang="it">
       <body>
@@ -19,9 +32,15 @@ export default function RootLayout({ children }) {
               <Link href="/" className="nav-link">
                 Home
               </Link>
-              <Link href="/profilo" className="nav-link">
-                Il mio profilo
-              </Link>
+              {autenticato ? (
+                <Link href="/profilo" className="nav-link">
+                  Il mio profilo
+                </Link>
+              ) : (
+                <Link href="/accedi" className="nav-link">
+                  Accedi
+                </Link>
+              )}
             </nav>
           </div>
         </header>
