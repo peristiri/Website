@@ -77,7 +77,13 @@ function getSupabaseClient() {
 
 function pulisciTesto(val) {
   if (!val) return '';
-  return String(val).replace(/\s+/g, ' ').trim();
+  return String(val)
+    // Rimuove marcatori UNIMARC di non-ordinamento (\u0088, \u0089) e altri caratteri di controllo
+    .replace(/[\u0000-\u001F\u007F-\u009F\uFFFD]/g, '')
+    // Ricompatta lo spazio lasciato dopo l'apostrofo (es. "L' elenco" -> "L'elenco")
+    .replace(/([A-Za-zÀ-ÖØ-öø-ÿ])['’]\s+(?=[A-Za-zÀ-ÖØ-öø-ÿ])/g, "$1'")
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 function normalizzaIsbn(raw) {
@@ -217,11 +223,12 @@ function normalizzaNomeAutoreSbn(autoreRaw) {
 function pulisciTitoloSbn(titoloRaw) {
   const pulito = pulisciTesto(titoloRaw);
   if (!pulito) return '';
+  // Rimuove la formulazione di responsabilità dopo " / " (es. "Titolo / Autore")
   return pulito.split(/\s+\/\s+/)[0].trim();
 }
 
 function estraiEditoreSbn(pubblicazioneRaw) {
-  const pulito = pulisciTesto(pubblicazioneRaw);
+  const pulito = pulisciTesto(pubblicazioneRaw).replace(/[\[\]]/g, '');
   if (!pulito) return '';
   // Formato tipico SBN: "Milano : Feltrinelli, 2022"
   const dopoDuePunti = pulito.includes(':') ? pulito.split(':').slice(1).join(':') : pulito;
