@@ -25,25 +25,39 @@ const GENERI = [
 const MAPPA_LINGUE = {
   it: 'Italiano',
   ita: 'Italiano',
+  italiano: 'Italiano',
+  italian: 'Italiano',
   en: 'Inglese',
   eng: 'Inglese',
+  inglese: 'Inglese',
+  english: 'Inglese',
   fr: 'Francese',
   fre: 'Francese',
   fra: 'Francese',
+  francese: 'Francese',
+  french: 'Francese',
   es: 'Spagnolo',
   spa: 'Spagnolo',
+  spagnolo: 'Spagnolo',
+  spanish: 'Spagnolo',
   de: 'Tedesco',
   ger: 'Tedesco',
   deu: 'Tedesco',
+  tedesco: 'Tedesco',
+  german: 'Tedesco',
   pt: 'Portoghese',
   por: 'Portoghese',
+  portoghese: 'Portoghese',
   ru: 'Russo',
   rus: 'Russo',
+  russo: 'Russo',
   la: 'Latino',
   lat: 'Latino',
+  latino: 'Latino',
   el: 'Greco',
   gre: 'Greco',
   ell: 'Greco',
+  greco: 'Greco',
 };
 
 function getSupabaseClient() {
@@ -99,6 +113,14 @@ function isbnValido(isbn) {
   return false;
 }
 
+function isIsbnItaliano(isbn) {
+  return (
+    isbn.startsWith('97888') ||
+    isbn.startsWith('97912') ||
+    (isbn.length === 10 && isbn.startsWith('88'))
+  );
+}
+
 function calcolaCheckDigitIsbn10(corpo9) {
   let somma = 0;
   for (let i = 0; i < 9; i += 1) {
@@ -140,7 +162,7 @@ function normalizzaLingua(codice) {
   if (!codice) return '';
   const pulito = String(codice).toLowerCase().trim();
   const base = pulito.split(/[-_/]/).pop();
-  return MAPPA_LINGUE[base] || pulito.toUpperCase();
+  return MAPPA_LINGUE[base] || MAPPA_LINGUE[pulito] || pulito.toUpperCase();
 }
 
 function mappaGenere(categorie) {
@@ -159,7 +181,7 @@ function mappaGenere(categorie) {
   if (/comic|manga|graphic novel|fumetti/.test(testo)) return 'Fumetti / Manga';
   if (/poetry|drama|theater|theatre|poesia|teatro/.test(testo)) return 'Poesia / Teatro';
   if (/juvenile|young adult|\bya\b|children|ragazzi/.test(testo)) return 'Ragazzi / Young Adult';
-  if (/fiction|novel|narrativa|literary/.test(testo)) return 'Narrativa';
+  if (/fiction|novel|narrativa|literary|letteratura/.testo) return 'Narrativa';
   if (/non-?fiction|philosophy|politics|science|psychology|essay|saggistica|filosofia|psicologia/.test(testo)) {
     return 'Saggistica';
   }
@@ -179,15 +201,133 @@ function estraiNomiAutori(lista) {
   return nomi;
 }
 
+function normalizzaNomeAutoreSbn(autoreRaw) {
+  const pulito = pulisciTesto(autoreRaw)
+    .replace(/\s*<[^>]+>/g, '')
+    .replace(/\s*\(\d{4}[-–]\d{0,4}\)/g, '')
+    .trim();
+  if (!pulito) return '';
+  if (pulito.includes(',')) {
+    const [cognome, nome] = pulito.split(',').map((p) => p.trim());
+    if (cognome && nome) return `${nome} ${cognome}`;
+  }
+  return pulito;
+}
+
+function pulisciTitoloSbn(titoloRaw) {
+  const pulito = pulisciTesto(titoloRaw);
+  if (!pulito) return '';
+  return pulito.split(/\s+\/\s+/)[0].trim();
+}
+
+function estraiEditoreSbn(pubblicazioneRaw) {
+  const pulito = pulisciTesto(pubblicazioneRaw);
+  if (!pulito) return '';
+  // Formato tipico SBN: "Milano : Feltrinelli, 2022"
+  const dopoDuePunti = pulito.includes(':') ? pulito.split(':').slice(1).join(':') : pulito;
+  return dopoDuePunti.split(',')[0].trim();
+}
+
+function parsaDescrizioneFisicaSbn(descRaw) {
+  const pulito = pulisciTesto(descRaw);
+  if (!pulito) return { pagine: null, formato: '' };
+
+  let pagine = null;
+  const matchPagine = pulito.match(/(\d+)\s*p\./i);
+  if (matchPagine) {
+    const num = Number(matchPagine[1]);
+    if (Number.isInteger(num) && num > 0) pagine = num;
+  }
+
+  let formato = '';
+  const matchCm = pulito.match(/(\d+(?:[.,]\d+)?\s*cm)/i);
+  if (matchCm) {
+    formato = matchCm[1];
+  }
+
+  return { pagine, formato };
+}
+
 async function fetchJsonSicuro(url, extraHeaders) {
   const headers = Object.assign({ 'User-Agent': USER_AGENT }, extraHeaders || {});
   const res = await fetch(url, {
     headers,
-    signal: AbortSignal.timeout(5500),
+    signal: AbortSignal.timeout(6000),
     cache: 'no-store',
   });
   if (!res.ok) return null;
   return res.json();
+}
+
+async function cercaSingoloSuOpacSbn(codice) {
+  let ricerca = null;
+  try {
+    ricerca = await fetchJsonSicuro(
+      'https://opac.sbn.it/opacmobilegw/search.json?isbn=' + encodeURIComponent(codice)
+    );
+  } catch (_e) {
+    return null;
+  }
+
+  const brief =
+    ricerca && Array.isArray(ricerca.briefRecords) && ricerca.briefRecords[0]
+      ? ricerca.briefRecords[0]
+      : null;
+
+  if (!brief) return null;
+
+  let full = null;
+  if (brief.codiceIdentificativo) {
+    try {
+      full = await fetchJsonSicuro(
+        'https://opac.sbn.it/opacmobilegw/full.json?bid=' +
+          encodeURIComponent(brief.codiceIdentificativo)
+      );
+    } catch (_e) {}
+  }
+
+  const titolo = pulisciTitoloSbn((full && full.titolo) || brief.titolo);
+  const autore = normalizzaNomeAutoreSbn(
+    (full && full.autorePrincipale) || brief.autorePrincipale
+  );
+  const editore = estraiEditoreSbn(
+    (full && full.pubblicazione) || brief.pubblicazione
+  );
+  const lingua = normalizzaLingua(
+    (full && full.linguaPubblicazione) || brief.linguaPubblicazione || 'it'
+  );
+  const { pagine, formato } = parsaDescrizioneFisicaSbn(
+    (full && full.descrizioneFisica) || brief.descrizioneFisica
+  );
+
+  const categorie = [
+    ...(full && Array.isArray(full.soggetti) ? full.soggetti : []),
+    ...(full && full.collezione ? [full.collezione] : []),
+  ];
+
+  const scheda = {
+    titolo,
+    autore,
+    genere: mappaGenere(categorie),
+    lingua,
+    editore,
+    pagine,
+    formato,
+  };
+
+  if (!scheda.titolo && !scheda.autore && !scheda.editore) {
+    return null;
+  }
+
+  return scheda;
+}
+
+async function cercaSuOpacSbn(variantiIsbn) {
+  for (const codice of variantiIsbn) {
+    const risultato = await cercaSingoloSuOpacSbn(codice);
+    if (risultato) return risultato;
+  }
+  return null;
 }
 
 async function recuperaAutoriDaRiferimenti(riferimenti) {
@@ -347,32 +487,48 @@ async function cercaSuGoogleBooks(variantiIsbn) {
   return null;
 }
 
-function unisciDatiApi(ol, gb) {
-  if (!ol && !gb) return null;
+function unisciDatiApi(sbn, ol, gb, preferisciSbn) {
+  const fonti = preferisciSbn ? [sbn, ol, gb] : [ol, gb, sbn];
+  const attive = [
+    sbn ? 'opacsbn' : null,
+    ol ? 'openlibrary' : null,
+    gb ? 'googlebooks' : null,
+  ].filter(Boolean);
+
+  if (attive.length === 0) return null;
+
+  const primoValore = (campo) => {
+    for (const f of fonti) {
+      if (f && f[campo]) return f[campo];
+    }
+    return '';
+  };
+
+  const primoNumero = (campo) => {
+    for (const f of fonti) {
+      if (f && f[campo] != null) return f[campo];
+    }
+    return null;
+  };
 
   const genereScelto =
-    (ol && ol.genere && ol.genere !== 'Vario' ? ol.genere : '') ||
-    (gb && gb.genere && gb.genere !== 'Vario' ? gb.genere : '') ||
-    'Vario';
+    fonti.map((f) => f && f.genere).find((g) => g && g !== 'Vario') || 'Vario';
 
   const base = {
-    titolo: (ol && ol.titolo) || (gb && gb.titolo) || '',
-    autore: (ol && ol.autore) || (gb && gb.autore) || '',
+    titolo: primoValore('titolo'),
+    autore: primoValore('autore'),
     genere: genereScelto,
-    lingua: (ol && ol.lingua) || (gb && gb.lingua) || '',
-    editore: (ol && ol.editore) || (gb && gb.editore) || '',
-    pagine: (ol && ol.pagine) || (gb && gb.pagine) || null,
-    formato: (ol && ol.formato) || (gb && gb.formato) || '',
+    lingua: primoValore('lingua'),
+    editore: primoValore('editore'),
+    pagine: primoNumero('pagine'),
+    formato: primoValore('formato'),
   };
 
   if (!base.titolo && !base.autore && !base.editore) {
     return null;
   }
 
-  let fonte = 'misto';
-  if (ol && !gb) fonte = 'openlibrary';
-  else if (!ol && gb) fonte = 'googlebooks';
-
+  const fonte = attive.length === 1 ? attive[0] : attive.join('+');
   return { ...base, fonte };
 }
 
@@ -417,11 +573,12 @@ export async function GET(request) {
 
   let propostaApi = schedaApiDb ? { ...schedaApiDb, fonte: 'catalogo' } : null;
   if (!propostaApi) {
-    const [datiOl, datiGb] = await Promise.all([
+    const [datiSbn, datiOl, datiGb] = await Promise.all([
+      cercaSuOpacSbn(variantiIsbn),
       cercaSuOpenLibrary(variantiIsbn),
       cercaSuGoogleBooks(variantiIsbn),
     ]);
-    const uniti = unisciDatiApi(datiOl, datiGb);
+    const uniti = unisciDatiApi(datiSbn, datiOl, datiGb, isIsbnItaliano(isbn));
     if (uniti) {
       propostaApi = {
         id: null,
