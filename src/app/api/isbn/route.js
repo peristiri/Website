@@ -248,4 +248,194 @@ async function cercaSingoloSuOpenLibrary(codice) {
 
   const categorie = [
     ...(Array.isArray(libro.subjects) ? libro.subjects : []),
-    ...(work && Array.isArray(
+    ...(work && Array.isArray(work.subjects) ? work.subjects : []),
+  ];
+
+  const pagineRaw = Number(libro.number_of_pages);
+  const pagine = Number.isInteger(pagineRaw) && pagineRaw > 0 ? pagineRaw : null;
+
+  const scheda = {
+    titolo: pulisciTesto(libro.title || (work && work.title)),
+    autore: autori.join(', '),
+    genere: mappaGenere(categorie),
+    lingua: normalizzaLingua(codiceLingua),
+    editore:
+      Array.isArray(libro.publishers) && libro.publishers[0]
+        ? pulisciTesto(libro.publishers[0])
+        : '',
+    pagine,
+    formato: pulisciTesto(libro.physical_dimensions),
+  };
+
+  if (!scheda.titolo && !scheda.autore && !scheda.editore) {
+    return null;
+  }
+
+  return scheda;
+}
+
+async function cercaSuOpenLibrary(variantiIsbn) {
+  for (const codice of variantiIsbn) {
+    const risultato = await cercaSingoloSuOpenLibrary(codice);
+    if (risultato) return risultato;
+  }
+  return null;
+}
+
+function estraiSchedaGoogleVolume(info) {
+  if (!info) return null;
+
+  let formato = '';
+  if (info.dimensions) {
+    const parti = [
+      pulisciTesto(info.dimensions.height),
+      pulisciTesto(info.dimensions.width),
+      pulisciTesto(info.dimensions.thickness),
+    ].filter(Boolean);
+    if (parti.length > 0) {
+      formato = parti.join(' x ');
+    }
+  }
+
+  const pagineRaw = Number(info.pageCount);
+  const pagine = Number.isInteger(pagineRaw) && pagineRaw > 0 ? pagineRaw : null;
+  const autori = estraiNomiAutori(info.authors);
+
+  const scheda = {
+    titolo: pulisciTesto(info.title),
+    autore: autori.join(', '),
+    genere: mappaGenere(info.categories),
+    lingua: normalizzaLingua(info.language),
+    editore: pulisciTesto(info.publisher),
+    pagine,
+    formato,
+  };
+
+  if (!scheda.titolo && !scheda.autore && !scheda.editore) {
+    return null;
+  }
+
+  return scheda;
+}
+
+async function cercaSuGoogleBooks(variantiIsbn) {
+  const queryDaProvare = [];
+  for (const codice of variantiIsbn) {
+    queryDaProvare.push('https://www.googleapis.com/books/v1/volumes?q=isbn:' + encodeURIComponent(codice));
+  }
+  for (const codice of variantiIsbn) {
+    queryDaProvare.push('https://www.googleapis.com/books/v1/volumes?q=' + encodeURIComponent(codice));
+  }
+
+  for (const url of queryDaProvare) {
+    try {
+      const dati = await fetchJsonSicuro(url);
+      const items = dati && Array.isArray(dati.items) ? dati.items : [];
+      for (const item of items) {
+        const scheda = estraiSchedaGoogleVolume(item && item.volumeInfo);
+        if (scheda && scheda.titolo) {
+          return scheda;
+        }
+      }
+      if (items[0]) {
+        const schedaFallback = estraiSchedaGoogleVolume(items[0].volumeInfo);
+        if (schedaFallback) return schedaFallback;
+      }
+    } catch (_e) {}
+  }
+
+  return null;
+}
+
+function unisciDatiApi(ol, gb) {
+  if (!ol && !gb) return null;
+
+  const genereScelto =
+    (ol && ol.genere && ol.genere !== 'Vario' ? ol.genere : '') ||
+    (gb && gb.genere && gb.genere !== 'Vario' ? gb.genere : '') ||
+    'Vario';
+
+  const base = {
+    titolo: (ol && ol.titolo) || (gb && gb.titolo) || '',
+    autore: (ol && ol.autore) || (gb && gb.autore) || '',
+    genere: genereScelto,
+    lingua: (ol && ol.lingua) || (gb && gb.lingua) || '',
+    editore: (ol && ol.editore) || (gb && gb.editore) || '',
+    pagine: (ol && ol.pagine) || (gb && gb.pagine) || null,
+    formato: (ol && ol.formato) || (gb && gb.formato) || '',
+  };
+
+  if (!base.titolo && !base.autore && !base.editore) {
+    return null;
+  }
+
+  let fonte = 'misto';
+  if (ol && !gb) fonte = 'openlibrary';
+  else if (!ol && gb) fonte = 'googlebooks';
+
+  return { ...base, fonte };
+}
+
+export async function GET(request) {
+  const { searchParams } = new URL(request.url);
+  const isbn = normalizzaIsbn(searchParams.get('isbn'));
+
+  if (!isbn || !isbnValido(isbn)) {
+    return NextResponse.json(
+      { errore: 'Inserisci un codice ISBN valido (10 o 13 cifre).' },
+      { status: 400 }
+    );
+  }
+
+  let supabase;
+  try {
+    supabase = getSupabaseClient();
+  } catch (err) {
+    return NextResponse.json(
+      { errore: err.message },
+      { status: 500 }
+    );
+  }
+
+  const variantiIsbn = ottieniVariantiIsbn(isbn);
+
+  const { data: schedeEsistenti, error: dbError } = await supabase
+    .from('catalogo_libri')
+    .select('id, isbn, origine, titolo, autore, genere, lingua, editore, pagine, formato, data_creazione')
+    .in('isbn', variantiIsbn)
+    .order('data_creazione', { ascending: true });
+
+  if (dbError) {
+    return NextResponse.json(
+      { errore: 'Errore durante la consultazione del catalogo.' },
+      { status: 500 }
+    );
+  }
+
+  const schedaApiDb = (schedeEsistenti || []).find((s) => s.origine === 'api') || null;
+  const variantiManuali = (schedeEsistenti || []).filter((s) => s.origine === 'manual');
+
+  let propostaApi = schedaApiDb ? { ...schedaApiDb, fonte: 'catalogo' } : null;
+  if (!propostaApi) {
+    const [datiOl, datiGb] = await Promise.all([
+      cercaSuOpenLibrary(variantiIsbn),
+      cercaSuGoogleBooks(variantiIsbn),
+    ]);
+    const uniti = unisciDatiApi(datiOl, datiGb);
+    if (uniti) {
+      propostaApi = {
+        id: null,
+        isbn,
+        origine: 'api',
+        ...uniti,
+      };
+    }
+  }
+
+  return NextResponse.json({
+    isbn,
+    variantiProvate: variantiIsbn,
+    schedaApi: propostaApi,
+    variantiManuali,
+  });
+}
