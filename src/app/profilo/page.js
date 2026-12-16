@@ -23,6 +23,52 @@ const QUARTIERI_ROMA = [
   'Tuscolana / Cinecittà',
 ];
 
+function estraiPercorsoDaUrl(url, uid) {
+  if (!url || !uid) return null;
+  try {
+    const senzaQuery = String(url).split('?')[0];
+    const marcatore = `/avatar/`;
+    const idx = senzaQuery.indexOf(marcatore);
+    if (idx !== -1) {
+      const percorso = senzaQuery.slice(idx + marcatore.length);
+      if (percorso.startsWith(`${uid}/`)) {
+        return percorso;
+      }
+    }
+  } catch (_e) {}
+  return null;
+}
+
+async function eliminaVecchiAvatarStorage(uid, currentAvatarUrl) {
+  const bucket = supabase.storage.from('avatar');
+  const percorsiDaEliminare = new Set();
+
+  const percorsoDaUrl = estraiPercorsoDaUrl(currentAvatarUrl, uid);
+  if (percorsoDaUrl) {
+    percorsiDaEliminare.add(percorsoDaUrl);
+  }
+
+  const { data: fileList, error: listError } = await bucket.list(uid, {
+    limit: 50,
+  });
+
+  if (!listError && Array.isArray(fileList)) {
+    for (const item of fileList) {
+      if (item?.name && item.name !== '.emptyFolderPlaceholder') {
+        percorsiDaEliminare.add(`${uid}/${item.name}`);
+      }
+    }
+  }
+
+  const listaFinale = Array.from(percorsiDaEliminare);
+  if (listaFinale.length === 0) {
+    return { error: null };
+  }
+
+  const { error } = await bucket.remove(listaFinale);
+  return { error };
+}
+
 export default function ProfiloPage() {
   const [userId, setUserId] = useState(null);
   const [email, setEmail] = useState('');
@@ -37,6 +83,7 @@ export default function ProfiloPage() {
   const [caricamento, setCaricamento] = useState(true);
   const [salvataggio, setSalvataggio] = useState(false);
   const [uploadInCorso, setUploadInCorso] = useState(false);
+  const [rimozioneInCorso, setRimozioneInCorso] = useState(false);
   const [messaggio, setMessaggio] = useState('');
   const [errore, setErrore] = useState('');
 
@@ -85,6 +132,7 @@ export default function ProfiloPage() {
 
   async function caricaAvatar(e) {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file || !userId) return;
 
     setErrore('');
@@ -102,7 +150,15 @@ export default function ProfiloPage() {
 
     setUploadInCorso(true);
 
-    const estensione = file.name.split('.').pop();
+    const { error: removeError } = await eliminaVecchiAvatarStorage(userId, avatarUrl);
+    if (removeError) {
+      setErrore('Impossibile rimuovere la vecchia foto profilo.');
+      setUploadInCorso(false);
+      return;
+    }
+
+    const estensioneRaw = file.name.split('.').pop()?.toLowerCase() || 'jpg';
+    const estensione = estensioneRaw.replace(/[^a-z0-9]/g, '') || 'jpg';
     const percorsoFile = `${userId}/avatar.${estensione}`;
 
     const { error: uploadError } = await supabase.storage
@@ -141,6 +197,42 @@ export default function ProfiloPage() {
     }
 
     setUploadInCorso(false);
+  }
+
+  async function rimuoviAvatar() {
+    if (!userId || !avatarUrl) return;
+
+    setErrore('');
+    setMessaggio('');
+    setRimozioneInCorso(true);
+
+    const { error: removeError } = await eliminaVecchiAvatarStorage(userId, avatarUrl);
+    if (removeError) {
+      setErrore("Errore durante l'eliminazione della foto dallo storage.");
+      setRimozioneInCorso(false);
+      return;
+    }
+
+    const { error: dbError } = await supabase
+      .from('profili_dettagli')
+      .upsert({
+        id: userId,
+        citta,
+        quartiere: quartiere || null,
+        descrizione: descrizione.trim() || null,
+        avatar_url: null,
+        ultima_modifica: new Date().toISOString(),
+      });
+
+    if (dbError) {
+      setErrore('Foto rimossa dallo storage, ma impossibile aggiornare il profilo.');
+    } else {
+      setAvatarUrl('');
+      setMessaggio('Foto profilo rimossa.');
+      window.dispatchEvent(new Event('profilo-aggiornato'));
+    }
+
+    setRimozioneInCorso(false);
   }
 
   async function salvaProfilo(e) {
@@ -200,10 +292,12 @@ export default function ProfiloPage() {
     );
   }
 
+  const occupatoFoto = uploadInCorso || rimozioneInCorso;
+
   return (
     <div className="card">
       <h1 className="title">Il mio profilo</h1>
-      <p className="subtitle">Personalizza i tuoi dati per gli scambi a mano.</p>
+      <p className="subtitle">Personalizza i tuoi dati</p>
 
       {errore && <div className="alert-error">{errore}</div>}
       {messaggio && <div className="alert-success">{messaggio}</div>}
@@ -213,23 +307,39 @@ export default function ProfiloPage() {
           <img src={avatarUrl} alt={nomeUtente} className="avatar-img" />
         ) : (
           <div className="avatar-placeholder">
-            {nomeUtente?.charAt(0).toUpperCase() || '?'}
+            {nomeUtente?.trim()?.charAt(0).toUpperCase() || '?'}
           </div>
         )}
         <div>
           <label className="label" htmlFor="avatar-input" style={{ marginBottom: '4px' }}>
             Immagine profilo
           </label>
-          <input
-            id="avatar-input"
-            type="file"
-            accept="image/*"
-            onChange={caricaAvatar}
-            disabled={uploadInCorso}
-            style={{ fontSize: '13px' }}
-          />
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px' }}>
+            <input
+              id="avatar-input"
+              type="file"
+              accept="image/*"
+              onChange={caricaAvatar}
+              disabled={occupatoFoto}
+              style={{ fontSize: '13px' }}
+            />
+            {avatarUrl && (
+              <button
+                type="button"
+                onClick={rimuoviAvatar}
+                disabled={occupatoFoto}
+                className="btn-compact"
+              >
+                {rimozioneInCorso ? 'Rimozione...' : 'Rimuovi foto'}
+              </button>
+            )}
+          </div>
           <div style={{ fontSize: '12px', color: 'var(--muted)', marginTop: '4px' }}>
-            {uploadInCorso ? 'Caricamento in corso...' : 'JPG, PNG o WebP (max 2 MB)'}
+            {uploadInCorso
+              ? 'Caricamento in corso...'
+              : rimozioneInCorso
+                ? 'Eliminazione in corso...'
+                : 'JPG, PNG o WebP (max 2 MB)'}
           </div>
         </div>
       </div>
