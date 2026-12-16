@@ -1,550 +1,441 @@
-'use client';
+import { NextResponse } from 'next/server';
+import { createClient } from '@supabase/supabase-js';
 
-import { useEffect, useState } from 'react';
-import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { supabase } from '../../lib/supabase';
+export const dynamic = 'force-dynamic';
 
-const QUARTIERI_ROMA = [
-  'Appio Latino / San Giovanni',
-  'Aurelio / Boccea',
-  'Centocelle / Prenestino',
-  'Centro Storico',
-  'EUR / Laurentina',
-  'Flaminio / Parioli',
-  'Montesacro / Talenti',
-  'Monteverde',
-  'Nomentano / Piazza Bologna',
-  'Ostiense / Garbatella',
-  'Pigneto / Torpignattara',
-  'Prati / Vaticano',
-  'San Lorenzo / Università',
-  'Testaccio / Trastevere',
-  'Trieste / Salario',
-  'Tuscolana / Cinecittà',
+const USER_AGENT = 'ScambioLibriRoma/1.0 (catalogo-isbn)';
+
+const GENERI = [
+  'Narrativa',
+  'Fantasy',
+  'Fantascienza',
+  'Giallo / Thriller',
+  'Horror',
+  'Romanzo / Rosa',
+  'Avventura',
+  'Storico',
+  'Saggistica',
+  'Biografia',
+  'Fumetti / Manga',
+  'Poesia / Teatro',
+  'Ragazzi / Young Adult',
+  'Vario',
 ];
 
-function estraiPercorsoDaUrl(url, uid) {
-  if (!url || !uid) return null;
-  try {
-    const senzaQuery = String(url).split('?')[0];
-    const marcatore = '/avatar/';
-    const idx = senzaQuery.indexOf(marcatore);
-    if (idx !== -1) {
-      const percorso = senzaQuery.slice(idx + marcatore.length);
-      if (percorso.startsWith(`${uid}/`)) {
-        return percorso;
-      }
-    }
-  } catch (_e) {}
-  return null;
-}
+const MAPPA_LINGUE = {
+  it: 'Italiano',
+  ita: 'Italiano',
+  en: 'Inglese',
+  eng: 'Inglese',
+  fr: 'Francese',
+  fre: 'Francese',
+  fra: 'Francese',
+  es: 'Spagnolo',
+  spa: 'Spagnolo',
+  de: 'Tedesco',
+  ger: 'Tedesco',
+  deu: 'Tedesco',
+  pt: 'Portoghese',
+  por: 'Portoghese',
+  ru: 'Russo',
+  rus: 'Russo',
+  la: 'Latino',
+  lat: 'Latino',
+  el: 'Greco',
+  gre: 'Greco',
+  ell: 'Greco',
+};
 
-async function eliminaVecchiAvatarStorage(uid, currentAvatarUrl) {
-  const bucket = supabase.storage.from('avatar');
-  const percorsiDaEliminare = new Set();
+function getSupabaseClient() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key =
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
-  const percorsoDaUrl = estraiPercorsoDaUrl(currentAvatarUrl, uid);
-  if (percorsoDaUrl) {
-    percorsiDaEliminare.add(percorsoDaUrl);
-  }
-
-  const { data: fileList, error: listError } = await bucket.list(uid, {
-    limit: 50,
-  });
-
-  if (!listError && Array.isArray(fileList)) {
-    for (const item of fileList) {
-      if (item?.name && item.name !== '.emptyFolderPlaceholder') {
-        percorsiDaEliminare.add(`${uid}/${item.name}`);
-      }
-    }
-  }
-
-  const listaFinale = Array.from(percorsiDaEliminare);
-  if (listaFinale.length === 0) {
-    return { error: null };
-  }
-
-  const { error } = await bucket.remove(listaFinale);
-  return { error };
-}
-
-export default function ProfiloPage() {
-  const router = useRouter();
-
-  const [userId, setUserId] = useState(null);
-  const [email, setEmail] = useState('');
-  const [dataCreazione, setDataCreazione] = useState('');
-
-  const [nomeUtente, setNomeUtente] = useState('');
-  const [citta, setCitta] = useState('Roma');
-  const [quartiere, setQuartiere] = useState('');
-  const [descrizione, setDescrizione] = useState('');
-  const [avatarUrl, setAvatarUrl] = useState('');
-
-  const [caricamento, setCaricamento] = useState(true);
-  const [salvataggio, setSalvataggio] = useState(false);
-  const [uploadInCorso, setUploadInCorso] = useState(false);
-  const [rimozioneInCorso, setRimozioneInCorso] = useState(false);
-  const [logoutInCorso, setLogoutInCorso] = useState(false);
-  const [confermaEliminazione, setConfermaEliminazione] = useState(false);
-  const [eliminazioneInCorso, setEliminazioneInCorso] = useState(false);
-  const [messaggio, setMessaggio] = useState('');
-  const [errore, setErrore] = useState('');
-
-  useEffect(() => {
-    async function inizializza() {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!session) {
-        setCaricamento(false);
-        return;
-      }
-
-      const uid = session.user.id;
-      setUserId(uid);
-
-      const [{ data: profilo }, { data: dettagli }] = await Promise.all([
-        supabase
-          .from('profili')
-          .select('email, nome_utente, data_creazione')
-          .eq('id', uid)
-          .single(),
-        supabase
-          .from('profili_dettagli')
-          .select('citta, quartiere, descrizione, avatar_url')
-          .eq('id', uid)
-          .maybeSingle(),
-      ]);
-
-      if (profilo) {
-        setEmail(profilo.email);
-        setNomeUtente(profilo.nome_utente || '');
-        setDataCreazione(profilo.data_creazione);
-      }
-
-      if (dettagli) {
-        setCitta(dettagli.citta || 'Roma');
-        setQuartiere(dettagli.quartiere || '');
-        setDescrizione(dettagli.descrizione || '');
-        setAvatarUrl(dettagli.avatar_url || '');
-      }
-
-      setCaricamento(false);
-    }
-
-    inizializza();
-  }, []);
-
-  async function caricaAvatar(e) {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file || !userId) return;
-
-    setErrore('');
-    setMessaggio('');
-
-    if (!file.type.startsWith('image/')) {
-      setErrore('Seleziona un file immagine valido (JPG, PNG o WebP).');
-      return;
-    }
-
-    if (file.size > 2 * 1024 * 1024) {
-      setErrore("L'immagine non può superare i 2 MB.");
-      return;
-    }
-
-    setUploadInCorso(true);
-
-    const { error: removeError } = await eliminaVecchiAvatarStorage(userId, avatarUrl);
-    if (removeError) {
-      setErrore('Impossibile rimuovere la vecchia foto profilo.');
-      setUploadInCorso(false);
-      return;
-    }
-
-    const estensioneRaw = file.name.split('.').pop()?.toLowerCase() || 'jpg';
-    const estensione = estensioneRaw.replace(/[^a-z0-9]/g, '') || 'jpg';
-    const percorsoFile = `${userId}/avatar.${estensione}`;
-
-    const { error: uploadError } = await supabase.storage
-      .from('avatar')
-      .upload(percorsoFile, file, { upsert: true });
-
-    if (uploadError) {
-      setErrore('Errore durante il caricamento della foto.');
-      setUploadInCorso(false);
-      return;
-    }
-
-    const { data: publicData } = supabase.storage
-      .from('avatar')
-      .getPublicUrl(percorsoFile);
-
-    const urlAggiornato = `${publicData.publicUrl}?t=${Date.now()}`;
-
-    const { error: dbError } = await supabase
-      .from('profili_dettagli')
-      .upsert({
-        id: userId,
-        citta,
-        quartiere: quartiere || null,
-        descrizione: descrizione.trim() || null,
-        avatar_url: urlAggiornato,
-        ultima_modifica: new Date().toISOString(),
-      });
-
-    if (dbError) {
-      setErrore('Foto caricata, ma impossibile aggiornare il profilo.');
-    } else {
-      setAvatarUrl(urlAggiornato);
-      setMessaggio('Immagine profilo aggiornata.');
-      window.dispatchEvent(new Event('profilo-aggiornato'));
-    }
-
-    setUploadInCorso(false);
-  }
-
-  async function rimuoviAvatar() {
-    if (!userId || !avatarUrl) return;
-
-    setErrore('');
-    setMessaggio('');
-    setRimozioneInCorso(true);
-
-    const { error: removeError } = await eliminaVecchiAvatarStorage(userId, avatarUrl);
-    if (removeError) {
-      setErrore("Errore durante l'eliminazione della foto dallo storage.");
-      setRimozioneInCorso(false);
-      return;
-    }
-
-    const { error: dbError } = await supabase
-      .from('profili_dettagli')
-      .upsert({
-        id: userId,
-        citta,
-        quartiere: quartiere || null,
-        descrizione: descrizione.trim() || null,
-        avatar_url: null,
-        ultima_modifica: new Date().toISOString(),
-      });
-
-    if (dbError) {
-      setErrore('Foto rimossa dallo storage, ma impossibile aggiornare il profilo.');
-    } else {
-      setAvatarUrl('');
-      setMessaggio('Foto profilo rimossa.');
-      window.dispatchEvent(new Event('profilo-aggiornato'));
-    }
-
-    setRimozioneInCorso(false);
-  }
-
-  async function salvaProfilo(e) {
-    e.preventDefault();
-    if (!userId) return;
-
-    setErrore('');
-    setMessaggio('');
-
-    if (!nomeUtente.trim()) {
-      setErrore('Il nome utente è obbligatorio.');
-      return;
-    }
-
-    setSalvataggio(true);
-
-    const [{ error: errProfilo }, { error: errDettagli }] = await Promise.all([
-      supabase
-        .from('profili')
-        .update({ nome_utente: nomeUtente.trim() })
-        .eq('id', userId),
-      supabase
-        .from('profili_dettagli')
-        .upsert({
-          id: userId,
-          citta,
-          quartiere: quartiere || null,
-          descrizione: descrizione.trim() || null,
-          avatar_url: avatarUrl || null,
-          ultima_modifica: new Date().toISOString(),
-        }),
-    ]);
-
-    if (errProfilo || errDettagli) {
-      setErrore('Errore durante il salvataggio delle modifiche.');
-    } else {
-      setMessaggio('Profilo salvato correttamente.');
-      window.dispatchEvent(new Event('profilo-aggiornato'));
-    }
-
-    setSalvataggio(false);
-  }
-
-  async function gestisciLogout() {
-    setErrore('');
-    setMessaggio('');
-    setLogoutInCorso(true);
-
-    const { error } = await supabase.auth.signOut();
-    if (error) {
-      setErrore('Errore durante la disconnessione.');
-      setLogoutInCorso(false);
-      return;
-    }
-
-    setUserId(null);
-    window.dispatchEvent(new Event('profilo-aggiornato'));
-    router.push('/accedi');
-    router.refresh();
-  }
-
-  async function eliminaProfilo() {
-    if (!userId) return;
-
-    setErrore('');
-    setMessaggio('');
-    setEliminazioneInCorso(true);
-
-    await eliminaVecchiAvatarStorage(userId, avatarUrl);
-
-    const { error: errDettagli } = await supabase
-      .from('profili_dettagli')
-      .delete()
-      .eq('id', userId);
-
-    if (errDettagli) {
-      setErrore('Impossibile eliminare i dettagli del profilo.');
-      setEliminazioneInCorso(false);
-      return;
-    }
-
-    const { error: errProfilo } = await supabase
-      .from('profili')
-      .delete()
-      .eq('id', userId);
-
-    if (errProfilo) {
-      setErrore(
-        'Impossibile eliminare il profilo: verifica eventuali dati collegati (come libri o portafoglio) o le regole del database.'
-      );
-      setEliminazioneInCorso(false);
-      return;
-    }
-
-    await supabase.auth.signOut();
-    setUserId(null);
-    window.dispatchEvent(new Event('profilo-aggiornato'));
-    router.push('/accedi');
-    router.refresh();
-  }
-
-  if (caricamento) {
-    return <p style={{ textAlign: 'center', color: 'var(--muted)' }}>Caricamento profilo...</p>;
-  }
-
-  if (!userId) {
-    return (
-      <div className="card">
-        <h1 className="title">Accesso richiesto</h1>
-        <p className="subtitle">Devi effettuare l&apos;accesso per visualizzare e modificare il tuo profilo.</p>
-        <Link href="/accedi" className="btn-primary">
-          Vai al login
-        </Link>
-      </div>
+  if (!url || !key) {
+    throw new Error(
+      'Configurazione Supabase mancante (NEXT_PUBLIC_SUPABASE_URL / NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY).'
     );
   }
 
-  const occupatoFoto = uploadInCorso || rimozioneInCorso;
-  const occupatoAzione =
-    salvataggio || occupatoFoto || logoutInCorso || eliminazioneInCorso;
+  return createClient(url, key);
+}
 
-  return (
-    <div className="card">
-      <h1 className="title">Il mio profilo</h1>
-      <p className="subtitle">Personalizza i tuoi dati</p>
+function pulisciTesto(val) {
+  if (!val) return '';
+  return String(val).replace(/\s+/g, ' ').trim();
+}
 
-      {errore && <div className="alert-error">{errore}</div>}
-      {messaggio && <div className="alert-success">{messaggio}</div>}
+function normalizzaIsbn(raw) {
+  if (!raw) return '';
+  return String(raw).replace(/[^0-9Xx]/g, '').toUpperCase();
+}
 
-      <div className="avatar-section">
-        {avatarUrl ? (
-          <img src={avatarUrl} alt={nomeUtente} className="avatar-img" />
-        ) : (
-          <div className="avatar-placeholder">
-            {nomeUtente?.trim()?.charAt(0).toUpperCase() || '?'}
-          </div>
-        )}
-        <div>
-          <label className="label" htmlFor="avatar-input" style={{ marginBottom: '4px' }}>
-            Immagine profilo
-          </label>
-          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px' }}>
-            <input
-              id="avatar-input"
-              type="file"
-              accept="image/*"
-              onChange={caricaAvatar}
-              disabled={occupatoFoto || occupatoAzione}
-              style={{ fontSize: '13px' }}
-            />
-            {avatarUrl && (
-              <button
-                type="button"
-                onClick={rimuoviAvatar}
-                disabled={occupatoFoto || occupatoAzione}
-                className="btn-compact"
-              >
-                {rimozioneInCorso ? 'Rimozione...' : 'Rimuovi foto'}
-              </button>
-            )}
-          </div>
-          <div style={{ fontSize: '12px', color: 'var(--muted)', marginTop: '4px' }}>
-            {uploadInCorso
-              ? 'Caricamento in corso...'
-              : rimozioneInCorso
-                ? 'Eliminazione in corso...'
-                : 'JPG, PNG o WebP (max 2 MB)'}
-          </div>
-        </div>
-      </div>
+function isbn10Valido(isbn10) {
+  if (!/^\d{9}[\dX]$/.test(isbn10)) return false;
+  let somma = 0;
+  for (let i = 0; i < 9; i += 1) {
+    somma += (i + 1) * Number(isbn10[i]);
+  }
+  const ultimo = isbn10[9] === 'X' ? 10 : Number(isbn10[9]);
+  somma += 10 * ultimo;
+  return somma % 11 === 0;
+}
 
-      <div className="info-box">
-        <div className="info-row">
-          <span className="info-label">Email</span>
-          <strong>{email}</strong>
-        </div>
-        <div className="info-row">
-          <span className="info-label">Iscritto dal</span>
-          <strong>{dataCreazione ? new Date(dataCreazione).toLocaleDateString('it-IT') : '-'}</strong>
-        </div>
-      </div>
+function isbn13Valido(isbn13) {
+  if (!/^\d{13}$/.test(isbn13)) return false;
+  let somma = 0;
+  for (let i = 0; i < 12; i += 1) {
+    const peso = i % 2 === 0 ? 1 : 3;
+    somma += peso * Number(isbn13[i]);
+  }
+  const check = (10 - (somma % 10)) % 10;
+  return check === Number(isbn13[12]);
+}
 
-      <form onSubmit={salvaProfilo}>
-        <div>
-          <label className="label">Nome utente</label>
-          <input
-            type="text"
-            required
-            value={nomeUtente}
-            onChange={(e) => setNomeUtente(e.target.value)}
-            className="input"
-          />
-        </div>
+function isbnValido(isbn) {
+  if (isbn.length === 10) return isbn10Valido(isbn);
+  if (isbn.length === 13) return isbn13Valido(isbn);
+  return false;
+}
 
-        <div className="grid-2">
-          <div>
-            <label className="label">Città</label>
-            <select
-              value={citta}
-              onChange={(e) => setCitta(e.target.value)}
-              className="select"
-            >
-              <option value="Roma">Roma</option>
-            </select>
-          </div>
+function calcolaCheckDigitIsbn10(corpo9) {
+  let somma = 0;
+  for (let i = 0; i < 9; i += 1) {
+    somma += (i + 1) * Number(corpo9[i]);
+  }
+  const resto = somma % 11;
+  return resto === 10 ? 'X' : String(resto);
+}
 
-          <div>
-            <label className="label">Quartiere</label>
-            <select
-              value={quartiere}
-              onChange={(e) => setQuartiere(e.target.value)}
-              className="select"
-            >
-              <option value="">Seleziona quartiere...</option>
-              {QUARTIERI_ROMA.map((q) => (
-                <option key={q} value={q}>
-                  {q}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
+function calcolaCheckDigitIsbn13(corpo12) {
+  let somma = 0;
+  for (let i = 0; i < 12; i += 1) {
+    somma += (i % 2 === 0 ? 1 : 3) * Number(corpo12[i]);
+  }
+  return String((10 - (somma % 10)) % 10);
+}
 
-        <div>
-          <label className="label">Breve descrizione</label>
-          <textarea
-            maxLength={250}
-            placeholder="Racconta che generi ami leggere o in quali fasce orarie preferisci scambiare..."
-            value={descrizione}
-            onChange={(e) => setDescrizione(e.target.value)}
-            className="textarea"
-          />
-          <div className="char-count">{descrizione.length}/250 caratteri</div>
-        </div>
+function ottieniVariantiIsbn(isbn) {
+  const varianti = [isbn];
 
-        <button type="submit" className="btn-primary" disabled={occupatoAzione}>
-          {salvataggio ? 'Salvataggio...' : 'Salva profilo'}
-        </button>
-      </form>
+  if (isbn.length === 13 && isbn.startsWith('978')) {
+    const corpo9 = isbn.slice(3, 12);
+    const isbn10 = corpo9 + calcolaCheckDigitIsbn10(corpo9);
+    if (isbn10Valido(isbn10) && !varianti.includes(isbn10)) {
+      varianti.push(isbn10);
+    }
+  } else if (isbn.length === 10) {
+    const corpo12 = '978' + isbn.slice(0, 9);
+    const isbn13 = corpo12 + calcolaCheckDigitIsbn13(corpo12);
+    if (isbn13Valido(isbn13) && !varianti.includes(isbn13)) {
+      varianti.push(isbn13);
+    }
+  }
 
-      <div
-        style={{
-          marginTop: '24px',
-          paddingTop: '18px',
-          borderTop: '1px solid var(--border, #e5e7eb)',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '12px',
-        }}
-      >
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
-          <div>
-            <div style={{ fontWeight: 600, fontSize: '14px' }}>Sessione</div>
-            <div style={{ fontSize: '12px', color: 'var(--muted)' }}>
-              Esci dal tuo account su questo dispositivo.
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={gestisciLogout}
-            disabled={occupatoAzione}
-            className="btn-compact"
-          >
-            {logoutInCorso ? 'Uscita...' : 'Esci (Logout)'}
-          </button>
-        </div>
+  return varianti;
+}
 
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
-          <div>
-            <div style={{ fontWeight: 600, fontSize: '14px' }}>Elimina profilo</div>
-            <div style={{ fontSize: '12px', color: 'var(--muted)' }}>
-              Rimuove i dati del profilo e la foto associata.
-            </div>
-          </div>
+function normalizzaLingua(codice) {
+  if (!codice) return '';
+  const pulito = String(codice).toLowerCase().trim();
+  const base = pulito.split(/[-_/]/).pop();
+  return MAPPA_LINGUE[base] || pulito.toUpperCase();
+}
 
-          {!confermaEliminazione ? (
-            <button
-              type="button"
-              onClick={() => setConfermaEliminazione(true)}
-              disabled={occupatoAzione}
-              className="btn-compact"
-            >
-              Elimina profilo
-            </button>
-          ) : (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-              <button
-                type="button"
-                onClick={eliminaProfilo}
-                disabled={occupatoAzione}
-                className="btn-compact"
-              >
-                {eliminazioneInCorso ? 'Eliminazione...' : 'Conferma eliminazione'}
-              </button>
-              <button
-                type="button"
-                onClick={() => setConfermaEliminazione(false)}
-                disabled={occupatoAzione}
-                className="btn-compact"
-              >
-                Annulla
-              </button>
-            </div>
-          )}
-        </div>
-      </div>
-    </div>
-  );
+function mappaGenere(categorie) {
+  const testo = (Array.isArray(categorie) ? categorie.join(' ') : String(categorie || ''))
+    .toLowerCase();
+
+  if (!testo) return 'Vario';
+  if (/fantasy|fantastico|magia|draghi/.test(testo)) return 'Fantasy';
+  if (/science fiction|sci-?fi|fantascienza|cyberpunk|space/.test(testo)) return 'Fantascienza';
+  if (/mystery|thriller|crime|detective|giallo|noir|poliziesco/.test(testo)) return 'Giallo / Thriller';
+  if (/horror|terrore|gotico/.test(testo)) return 'Horror';
+  if (/romance|love|romanzo rosa|rosa/.test(testo)) return 'Romanzo / Rosa';
+  if (/adventure|avventura/.test(testo)) return 'Avventura';
+  if (/history|historical|storia|storico/.test(testo)) return 'Storico';
+  if (/biography|autobiography|memoir|biografia/.test(testo)) return 'Biografia';
+  if (/comic|manga|graphic novel|fumetti/.test(testo)) return 'Fumetti / Manga';
+  if (/poetry|drama|theater|theatre|poesia|teatro/.test(testo)) return 'Poesia / Teatro';
+  if (/juvenile|young adult|\bya\b|children|ragazzi/.test(testo)) return 'Ragazzi / Young Adult';
+  if (/fiction|novel|narrativa|literary/.test(testo)) return 'Narrativa';
+  if (/non-?fiction|philosophy|politics|science|psychology|essay|saggistica|filosofia|psicologia/.test(testo)) {
+    return 'Saggistica';
+  }
+
+  return GENERI.includes(testo) ? testo : 'Vario';
+}
+
+function estraiNomiAutori(lista) {
+  if (!Array.isArray(lista)) return [];
+  const nomi = [];
+  for (const item of lista.slice(0, 4)) {
+    const nome = pulisciTesto(typeof item === 'string' ? item : item && item.name);
+    if (nome && !nomi.includes(nome)) {
+      nomi.push(nome);
+    }
+  }
+  return nomi;
+}
+
+async function fetchJsonSicuro(url, extraHeaders) {
+  const headers = Object.assign({ 'User-Agent': USER_AGENT }, extraHeaders || {});
+  const res = await fetch(url, {
+    headers,
+    signal: AbortSignal.timeout(5500),
+    cache: 'no-store',
+  });
+  if (!res.ok) return null;
+  return res.json();
+}
+
+async function recuperaAutoriDaRiferimenti(riferimenti) {
+  if (!Array.isArray(riferimenti) || riferimenti.length === 0) return [];
+  const nomi = [];
+
+  for (const ref of riferimenti.slice(0, 3)) {
+    const key = ref && (ref.key || (ref.author && ref.author.key));
+    if (!key) continue;
+    try {
+      const datiAutore = await fetchJsonSicuro('https://openlibrary.org' + key + '.json');
+      const nome = pulisciTesto(datiAutore && datiAutore.name);
+      if (nome && !nomi.includes(nome)) {
+        nomi.push(nome);
+      }
+    } catch (_e) {}
+  }
+
+  return nomi;
+}
+
+async function cercaSingoloSuOpenLibrary(codice) {
+  let libro = null;
+  try {
+    libro = await fetchJsonSicuro(
+      'https://openlibrary.org/isbn/' + encodeURIComponent(codice) + '.json'
+    );
+  } catch (_e) {
+    return null;
+  }
+
+  if (!libro || typeof libro !== 'object') return null;
+
+  let autori = estraiNomiAutori(libro.authors);
+  if (autori.length === 0 && Array.isArray(libro.authors)) {
+    autori = await recuperaAutoriDaRiferimenti(libro.authors);
+  }
+
+  let work = null;
+  if (Array.isArray(libro.works) && libro.works[0] && libro.works[0].key) {
+    try {
+      work = await fetchJsonSicuro('https://openlibrary.org' + libro.works[0].key + '.json');
+      if (work && autori.length === 0) {
+        autori = estraiNomiAutori(work.authors);
+        if (autori.length === 0 && Array.isArray(work.authors)) {
+          autori = await recuperaAutoriDaRiferimenti(work.authors);
+        }
+      }
+    } catch (_e) {}
+  }
+
+  let codiceLingua = '';
+  if (Array.isArray(libro.languages) && libro.languages[0] && libro.languages[0].key) {
+    codiceLingua = libro.languages[0].key;
+  } else if (work && Array.isArray(work.languages) && work.languages[0] && work.languages[0].key) {
+    codiceLingua = work.languages[0].key;
+  }
+
+  const categorie = [
+    ...(Array.isArray(libro.subjects) ? libro.subjects : []),
+    ...(work && Array.isArray(work.subjects) ? work.subjects : []),
+  ];
+
+  const pagineRaw = Number(libro.number_of_pages);
+  const pagine = Number.isInteger(pagineRaw) && pagineRaw > 0 ? pagineRaw : null;
+
+  const scheda = {
+    titolo: pulisciTesto(libro.title || (work && work.title)),
+    autore: autori.join(', '),
+    genere: mappaGenere(categorie),
+    lingua: normalizzaLingua(codiceLingua),
+    editore:
+      Array.isArray(libro.publishers) && libro.publishers[0]
+        ? pulisciTesto(libro.publishers[0])
+        : '',
+    pagine,
+    formato: pulisciTesto(libro.physical_dimensions),
+  };
+
+  if (!scheda.titolo && !scheda.autore && !scheda.editore) {
+    return null;
+  }
+
+  return scheda;
+}
+
+async function cercaSuOpenLibrary(variantiIsbn) {
+  for (const codice of variantiIsbn) {
+    const risultato = await cercaSingoloSuOpenLibrary(codice);
+    if (risultato) return risultato;
+  }
+  return null;
+}
+
+function estraiSchedaGoogleVolume(info) {
+  if (!info) return null;
+
+  let formato = '';
+  if (info.dimensions) {
+    const parti = [
+      pulisciTesto(info.dimensions.height),
+      pulisciTesto(info.dimensions.width),
+      pulisciTesto(info.dimensions.thickness),
+    ].filter(Boolean);
+    if (parti.length > 0) {
+      formato = parti.join(' x ');
+    }
+  }
+
+  const pagineRaw = Number(info.pageCount);
+  const pagine = Number.isInteger(pagineRaw) && pagineRaw > 0 ? pagineRaw : null;
+  const autori = estraiNomiAutori(info.authors);
+
+  const scheda = {
+    titolo: pulisciTesto(info.title),
+    autore: autori.join(', '),
+    genere: mappaGenere(info.categories),
+    lingua: normalizzaLingua(info.language),
+    editore: pulisciTesto(info.publisher),
+    pagine,
+    formato,
+  };
+
+  if (!scheda.titolo && !scheda.autore && !scheda.editore) {
+    return null;
+  }
+
+  return scheda;
+}
+
+async function cercaSuGoogleBooks(variantiIsbn) {
+  const queryDaProvare = [];
+  for (const codice of variantiIsbn) {
+    queryDaProvare.push('https://www.googleapis.com/books/v1/volumes?q=isbn:' + encodeURIComponent(codice));
+  }
+  for (const codice of variantiIsbn) {
+    queryDaProvare.push('https://www.googleapis.com/books/v1/volumes?q=' + encodeURIComponent(codice));
+  }
+
+  for (const url of queryDaProvare) {
+    try {
+      const dati = await fetchJsonSicuro(url);
+      const items = dati && Array.isArray(dati.items) ? dati.items : [];
+      for (const item of items) {
+        const scheda = estraiSchedaGoogleVolume(item && item.volumeInfo);
+        if (scheda && scheda.titolo) {
+          return scheda;
+        }
+      }
+      if (items[0]) {
+        const schedaFallback = estraiSchedaGoogleVolume(items[0].volumeInfo);
+        if (schedaFallback) return schedaFallback;
+      }
+    } catch (_e) {}
+  }
+
+  return null;
+}
+
+function unisciDatiApi(ol, gb) {
+  if (!ol && !gb) return null;
+
+  const genereScelto =
+    (ol && ol.genere && ol.genere !== 'Vario' ? ol.genere : '') ||
+    (gb && gb.genere && gb.genere !== 'Vario' ? gb.genere : '') ||
+    'Vario';
+
+  const base = {
+    titolo: (ol && ol.titolo) || (gb && gb.titolo) || '',
+    autore: (ol && ol.autore) || (gb && gb.autore) || '',
+    genere: genereScelto,
+    lingua: (ol && ol.lingua) || (gb && gb.lingua) || '',
+    editore: (ol && ol.editore) || (gb && gb.editore) || '',
+    pagine: (ol && ol.pagine) || (gb && gb.pagine) || null,
+    formato: (ol && ol.formato) || (gb && gb.formato) || '',
+  };
+
+  if (!base.titolo && !base.autore && !base.editore) {
+    return null;
+  }
+
+  let fonte = 'misto';
+  if (ol && !gb) fonte = 'openlibrary';
+  else if (!ol && gb) fonte = 'googlebooks';
+
+  return { ...base, fonte };
+}
+
+export async function GET(request) {
+  const { searchParams } = new URL(request.url);
+  const isbn = normalizzaIsbn(searchParams.get('isbn'));
+
+  if (!isbn || !isbnValido(isbn)) {
+    return NextResponse.json(
+      { errore: 'Inserisci un codice ISBN valido (10 o 13 cifre).' },
+      { status: 400 }
+    );
+  }
+
+  let supabase;
+  try {
+    supabase = getSupabaseClient();
+  } catch (err) {
+    return NextResponse.json(
+      { errore: err.message },
+      { status: 500 }
+    );
+  }
+
+  const variantiIsbn = ottieniVariantiIsbn(isbn);
+
+  const { data: schedeEsistenti, error: dbError } = await supabase
+    .from('catalogo_libri')
+    .select('id, isbn, origine, titolo, autore, genere, lingua, editore, pagine, formato, data_creazione')
+    .in('isbn', variantiIsbn)
+    .order('data_creazione', { ascending: true });
+
+  if (dbError) {
+    return NextResponse.json(
+      { errore: 'Errore durante la consultazione del catalogo.' },
+      { status: 500 }
+    );
+  }
+
+  const schedaApiDb = (schedeEsistenti || []).find((s) => s.origine === 'api') || null;
+  const variantiManuali = (schedeEsistenti || []).filter((s) => s.origine === 'manual');
+
+  let propostaApi = schedaApiDb ? { ...schedaApiDb, fonte: 'catalogo' } : null;
+  if (!propostaApi) {
+    const [datiOl, datiGb] = await Promise.all([
+      cercaSuOpenLibrary(variantiIsbn),
+      cercaSuGoogleBooks(variantiIsbn),
+    ]);
+    const uniti = unisciDatiApi(datiOl, datiGb);
+    if (uniti) {
+      propostaApi = {
+        id: null,
+        isbn,
+        origine: 'api',
+        ...uniti,
+      };
+    }
+  }
+
+  return NextResponse.json({
+    isbn,
+    variantiProvate: variantiIsbn,
+    schedaApi: propostaApi,
+    variantiManuali,
+  });
 }
