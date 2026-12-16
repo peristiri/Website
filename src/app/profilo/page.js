@@ -1,441 +1,552 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { supabase } from '../../lib/supabase';
 
-const BUCKET_AVATAR = 'avatars';
+const QUARTIERI_ROMA = [
+  'Appio Latino / San Giovanni',
+  'Aurelio / Boccea',
+  'Centocelle / Prenestino',
+  'Centro Storico',
+  'EUR / Laurentina',
+  'Flaminio / Parioli',
+  'Montesacro / Talenti',
+  'Monteverde',
+  'Nomentano / Piazza Bologna',
+  'Ostiense / Garbatella',
+  'Pigneto / Torpignattara',
+  'Prati / Vaticano',
+  'San Lorenzo / Università',
+  'Testaccio / Trastevere',
+  'Trieste / Salario',
+  'Tuscolana / Cinecittà',
+];
+
+function estraiPercorsoDaUrl(url, uid) {
+  if (!url || !uid) return null;
+  try {
+    const senzaQuery = String(url).split('?')[0];
+    const marcatore = '/avatar/';
+    const idx = senzaQuery.indexOf(marcatore);
+    if (idx !== -1) {
+      const percorso = senzaQuery.slice(idx + marcatore.length);
+      if (percorso.startsWith(`${uid}/`)) {
+        return percorso;
+      }
+    }
+  } catch (_e) {}
+  return null;
+}
+
+async function eliminaVecchiAvatarStorage(uid, currentAvatarUrl) {
+  const bucket = supabase.storage.from('avatar');
+  const percorsiDaEliminare = new Set();
+
+  const percorsoDaUrl = estraiPercorsoDaUrl(currentAvatarUrl, uid);
+  if (percorsoDaUrl) {
+    percorsiDaEliminare.add(percorsoDaUrl);
+  }
+
+  const { data: fileList, error: listError } = await bucket.list(uid, {
+    limit: 50,
+  });
+
+  if (!listError && Array.isArray(fileList)) {
+    for (const item of fileList) {
+      if (item?.name && item.name !== '.emptyFolderPlaceholder') {
+        percorsiDaEliminare.add(`${uid}/${item.name}`);
+      }
+    }
+  }
+
+  const listaFinale = Array.from(percorsiDaEliminare);
+  if (listaFinale.length === 0) {
+    return { error: null };
+  }
+
+  const { error } = await bucket.remove(listaFinale);
+  return { error };
+}
 
 export default function ProfiloPage() {
   const router = useRouter();
 
-  const [utente, setUtente] = useState(null);
-  const [controlloAuth, setControlloAuth] = useState(true);
+  const [userId, setUserId] = useState(null);
+  const [email, setEmail] = useState('');
+  const [dataCreazione, setDataCreazione] = useState('');
 
   const [nomeUtente, setNomeUtente] = useState('');
-  const [zonaScambio, setZonaScambio] = useState('');
-  const [bio, setBio] = useState('');
+  const [citta, setCitta] = useState('Roma');
+  const [quartiere, setQuartiere] = useState('');
+  const [descrizione, setDescrizione] = useState('');
   const [avatarUrl, setAvatarUrl] = useState('');
-  const [fileAvatar, setFileAvatar] = useState(null);
 
-  const [caricamento, setCaricamento] = useState(false);
+  const [caricamento, setCaricamento] = useState(true);
   const [salvataggio, setSalvataggio] = useState(false);
-  const [eliminazioneAccount, setEliminazioneAccount] = useState(false);
-  const [confermaEliminazione, setConfermaEliminazione] = useState('');
+  const [uploadInCorso, setUploadInCorso] = useState(false);
+  const [rimozioneInCorso, setRimozioneInCorso] = useState(false);
+  const [logoutInCorso, setLogoutInCorso] = useState(false);
+  const [confermaEliminazione, setConfermaEliminazione] = useState(false);
+  const [eliminazioneInCorso, setEliminazioneInCorso] = useState(false);
   const [messaggio, setMessaggio] = useState('');
   const [errore, setErrore] = useState('');
 
-  const caricaProfilo = useCallback(async (userId) => {
-    if (!userId) return;
-    setCaricamento(true);
-    setErrore('');
+  useEffect(() => {
+    async function inizializza() {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) {
+        setCaricamento(false);
+        return;
+      }
 
-    try {
-      const [{ data: profilo, error: errProfilo }, { data: dettagli, error: errDettagli }] =
-        await Promise.all([
-          supabase
-            .from('profili')
-            .select('nome_utente')
-            .eq('id', userId)
-            .maybeSingle(),
-          supabase
-            .from('profili_dettagli')
-            .select('zona_scambio, bio, avatar_url')
-            .eq('id', userId)
-            .maybeSingle(),
-        ]);
+      const uid = session.user.id;
+      setUserId(uid);
 
-      if (errProfilo) throw errProfilo;
-      if (errDettagli) throw errDettagli;
+      const [{ data: profilo }, { data: dettagli }] = await Promise.all([
+        supabase
+          .from('profili')
+          .select('email, nome_utente, data_creazione')
+          .eq('id', uid)
+          .single(),
+        supabase
+          .from('profili_dettagli')
+          .select('citta, quartiere, descrizione, avatar_url')
+          .eq('id', uid)
+          .maybeSingle(),
+      ]);
 
-      setNomeUtente(profilo?.nome_utente || '');
-      setZonaScambio(dettagli?.zona_scambio || '');
-      setBio(dettagli?.bio || '');
-      setAvatarUrl(dettagli?.avatar_url || '');
-    } catch (err) {
-      setErrore(err.message || 'Impossibile caricare i dati del profilo.');
-    } finally {
+      if (profilo) {
+        setEmail(profilo.email);
+        setNomeUtente(profilo.nome_utente || '');
+        setDataCreazione(profilo.data_creazione);
+      }
+
+      if (dettagli) {
+        setCitta(dettagli.citta || 'Roma');
+        setQuartiere(dettagli.quartiere || '');
+        setDescrizione(dettagli.descrizione || '');
+        setAvatarUrl(dettagli.avatar_url || '');
+      }
+
       setCaricamento(false);
     }
+
+    inizializza();
   }, []);
 
-  useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      const user = session?.user || null;
-      setUtente(user);
-      setControlloAuth(false);
-      if (user) {
-        caricaProfilo(user.id);
-      }
-    });
+  async function caricaAvatar(e) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !userId) return;
 
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
-      const user = session?.user || null;
-      setUtente(user);
-      if (user) {
-        caricaProfilo(user.id);
-      } else {
-        setNomeUtente('');
-        setZonaScambio('');
-        setBio('');
-        setAvatarUrl('');
-        setFileAvatar(null);
-      }
-    });
+    setErrore('');
+    setMessaggio('');
 
-    return () => {
-      listener.subscription.unsubscribe();
-    };
-  }, [caricaProfilo]);
+    if (!file.type.startsWith('image/')) {
+      setErrore('Seleziona un file immagine valido (JPG, PNG o WebP).');
+      return;
+    }
 
-  function estraiPathAvatarDaUrl(url) {
-    if (!url) return null;
-    const marker = `/storage/v1/object/public/${BUCKET_AVATAR}/`;
-    const idx = url.indexOf(marker);
-    if (idx === -1) return null;
-    const percorso = url.slice(idx + marker.length).split('?')[0];
-    return decodeURIComponent(percorso);
-  }
+    if (file.size > 2 * 1024 * 1024) {
+      setErrore("L'immagine non può superare i 2 MB.");
+      return;
+    }
 
-  async function caricaNuovoAvatar(userId, file) {
-    const estensione = (file.name.split('.').pop() || 'jpg')
-      .toLowerCase()
-      .replace(/[^a-z0-9]/g, '');
-    const nomeFile = `${userId}/avatar-${Date.now()}.${estensione || 'jpg'}`;
+    setUploadInCorso(true);
+
+    const { error: removeError } = await eliminaVecchiAvatarStorage(userId, avatarUrl);
+    if (removeError) {
+      setErrore('Impossibile rimuovere la vecchia foto profilo.');
+      setUploadInCorso(false);
+      return;
+    }
+
+    const estensioneRaw = file.name.split('.').pop()?.toLowerCase() || 'jpg';
+    const estensione = estensioneRaw.replace(/[^a-z0-9]/g, '') || 'jpg';
+    const percorsoFile = `${userId}/avatar.${estensione}`;
 
     const { error: uploadError } = await supabase.storage
-      .from(BUCKET_AVATAR)
-      .upload(nomeFile, file, { upsert: true });
+      .from('avatar')
+      .upload(percorsoFile, file, { upsert: true });
 
-    if (uploadError) throw uploadError;
+    if (uploadError) {
+      setErrore('Errore durante il caricamento della foto.');
+      setUploadInCorso(false);
+      return;
+    }
 
     const { data: publicData } = supabase.storage
-      .from(BUCKET_AVATAR)
-      .getPublicUrl(nomeFile);
+      .from('avatar')
+      .getPublicUrl(percorsoFile);
 
-    const vecchioPath = estraiPathAvatarDaUrl(avatarUrl);
-    if (vecchioPath && vecchioPath !== nomeFile) {
-      await supabase.storage.from(BUCKET_AVATAR).remove([vecchioPath]);
-    }
+    const urlAggiornato = `${publicData.publicUrl}?t=${Date.now()}`;
 
-    return publicData?.publicUrl || '';
-  }
+    const { error: dbError } = await supabase
+      .from('profili_dettagli')
+      .upsert({
+        id: userId,
+        citta,
+        quartiere: quartiere || null,
+        descrizione: descrizione.trim() || null,
+        avatar_url: urlAggiornato,
+        ultima_modifica: new Date().toISOString(),
+      });
 
-  async function gestisciRimuoviAvatar() {
-    if (!utente || !avatarUrl) return;
-    setErrore('');
-    setMessaggio('');
-    setSalvataggio(true);
-
-    try {
-      const vecchioPath = estraiPathAvatarDaUrl(avatarUrl);
-      if (vecchioPath) {
-        await supabase.storage.from(BUCKET_AVATAR).remove([vecchioPath]);
-      }
-
-      const { error: errUpdate } = await supabase
-        .from('profili_dettagli')
-        .upsert({
-          id: utente.id,
-          avatar_url: null,
-        });
-
-      if (errUpdate) throw errUpdate;
-
-      setAvatarUrl('');
-      setFileAvatar(null);
-      setMessaggio('Immagine del profilo rimossa.');
+    if (dbError) {
+      setErrore('Foto caricata, ma impossibile aggiornare il profilo.');
+    } else {
+      setAvatarUrl(urlAggiornato);
+      setMessaggio('Immagine profilo aggiornata.');
       window.dispatchEvent(new Event('profilo-aggiornato'));
-    } catch (err) {
-      setErrore(err.message || "Impossibile rimuovere l'immagine del profilo.");
-    } finally {
-      setSalvataggio(false);
     }
+
+    setUploadInCorso(false);
   }
 
-  async function gestisciSalvataggio(e) {
+  async function rimuoviAvatar() {
+    if (!userId || !avatarUrl) return;
+
+    setErrore('');
+    setMessaggio('');
+    setRimozioneInCorso(true);
+
+    const { error: removeError } = await eliminaVecchiAvatarStorage(userId, avatarUrl);
+    if (removeError) {
+      setErrore("Errore durante l'eliminazione della foto dallo storage.");
+      setRimozioneInCorso(false);
+      return;
+    }
+
+    const { error: dbError } = await supabase
+      .from('profili_dettagli')
+      .upsert({
+        id: userId,
+        citta,
+        quartiere: quartiere || null,
+        descrizione: descrizione.trim() || null,
+        avatar_url: null,
+        ultima_modifica: new Date().toISOString(),
+      });
+
+    if (dbError) {
+      setErrore('Foto rimossa dallo storage, ma impossibile aggiornare il profilo.');
+    } else {
+      setAvatarUrl('');
+      setMessaggio('Foto profilo rimossa.');
+      window.dispatchEvent(new Event('profilo-aggiornato'));
+    }
+
+    setRimozioneInCorso(false);
+  }
+
+  async function salvaProfilo(e) {
     e.preventDefault();
-    if (!utente) return;
+    if (!userId) return;
 
     setErrore('');
     setMessaggio('');
 
-    const nomePulito = nomeUtente.trim();
-    if (!nomePulito) {
+    if (!nomeUtente.trim()) {
       setErrore('Il nome utente è obbligatorio.');
       return;
     }
 
     setSalvataggio(true);
-    try {
-      let urlFinaleAvatar = avatarUrl || null;
-      if (fileAvatar) {
-        urlFinaleAvatar = await caricaNuovoAvatar(utente.id, fileAvatar);
-      }
 
-      const { error: errProfilo } = await supabase
+    const [{ error: errProfilo }, { error: errDettagli }] = await Promise.all([
+      supabase
         .from('profili')
-        .upsert({
-          id: utente.id,
-          nome_utente: nomePulito,
-        });
-
-      if (errProfilo) throw errProfilo;
-
-      const { error: errDettagli } = await supabase
+        .update({ nome_utente: nomeUtente.trim() })
+        .eq('id', userId),
+      supabase
         .from('profili_dettagli')
         .upsert({
-          id: utente.id,
-          zona_scambio: zonaScambio.trim() || null,
-          bio: bio.trim() || null,
-          avatar_url: urlFinaleAvatar,
-        });
+          id: userId,
+          citta,
+          quartiere: quartiere || null,
+          descrizione: descrizione.trim() || null,
+          avatar_url: avatarUrl || null,
+          ultima_modifica: new Date().toISOString(),
+        }),
+    ]);
 
-      if (errDettagli) throw errDettagli;
-
-      setAvatarUrl(urlFinaleAvatar || '');
-      setFileAvatar(null);
-      setMessaggio('Profilo aggiornato con successo.');
+    if (errProfilo || errDettagli) {
+      setErrore('Errore durante il salvataggio delle modifiche.');
+    } else {
+      setMessaggio('Profilo salvato correttamente.');
       window.dispatchEvent(new Event('profilo-aggiornato'));
-    } catch (err) {
-      setErrore(err.message || 'Errore durante il salvataggio del profilo.');
-    } finally {
-      setSalvataggio(false);
     }
+
+    setSalvataggio(false);
   }
 
   async function gestisciLogout() {
     setErrore('');
-    await supabase.auth.signOut();
+    setMessaggio('');
+    setLogoutInCorso(true);
+
+    const { error } = await supabase.auth.signOut();
+    if (error) {
+      setErrore('Errore durante la disconnessione.');
+      setLogoutInCorso(false);
+      return;
+    }
+
+    setUserId(null);
+    window.dispatchEvent(new Event('profilo-aggiornato'));
     router.push('/accedi');
     router.refresh();
   }
 
-  async function gestisciEliminaAccount(e) {
-    e.preventDefault();
-    if (!utente) return;
+  async function eliminaProfilo() {
+    if (!userId) return;
 
-    if (confermaEliminazione.trim().toUpperCase() !== 'ELIMINA') {
-      setErrore('Scrivi ELIMINA nel campo di conferma per procedere.');
+    setErrore('');
+    setMessaggio('');
+    setEliminazioneInCorso(true);
+
+    await eliminaVecchiAvatarStorage(userId, avatarUrl);
+
+    const { error: errDettagli } = await supabase
+      .from('profili_dettagli')
+      .delete()
+      .eq('id', userId);
+
+    if (errDettagli) {
+      setErrore('Impossibile eliminare i dettagli del profilo.');
+      setEliminazioneInCorso(false);
       return;
     }
 
-    setEliminazioneAccount(true);
-    setErrore('');
+    const { error: errProfilo } = await supabase
+      .from('profili')
+      .delete()
+      .eq('id', userId);
 
-    try {
-      const vecchioPath = estraiPathAvatarDaUrl(avatarUrl);
-      if (vecchioPath) {
-        await supabase.storage.from(BUCKET_AVATAR).remove([vecchioPath]);
-      }
-
-      // Se hai una RPC o endpoint dedicato per cancellare l'utente auth.users, chiamalo qui
-      await supabase.from('profili_dettagli').delete().eq('id', utente.id);
-      await supabase.from('profili').delete().eq('id', utente.id);
-      await supabase.auth.signOut();
-
-      router.push('/');
-      router.refresh();
-    } catch (err) {
-      setErrore(err.message || "Impossibile completare l'eliminazione dell'account.");
-      setEliminazioneAccount(false);
+    if (errProfilo) {
+      setErrore(
+        'Impossibile eliminare il profilo: verifica eventuali dati collegati (come libri o portafoglio) o le regole del database.'
+      );
+      setEliminazioneInCorso(false);
+      return;
     }
+
+    await supabase.auth.signOut();
+    setUserId(null);
+    window.dispatchEvent(new Event('profilo-aggiornato'));
+    router.push('/accedi');
+    router.refresh();
   }
 
-  if (controlloAuth) {
+  if (caricamento) {
+    return <p style={{ textAlign: 'center', color: 'var(--muted)' }}>Caricamento profilo...</p>;
+  }
+
+  if (!userId) {
     return (
-      <div className="lp-page">
-        <p>Caricamento...</p>
+      <div className="card">
+        <h1 className="title">Accesso richiesto</h1>
+        <p className="subtitle">Devi effettuare l&apos;accesso per visualizzare e modificare il tuo profilo.</p>
+        <Link href="/accedi" className="btn-primary">
+          Vai al login
+        </Link>
       </div>
     );
   }
 
-  if (!utente) {
-    return (
-      <div className="lp-page">
-        <header className="lp-header">
-          <h1>Profilo</h1>
-          <p>Personalizza i tuoi dati</p>
-        </header>
-
-        <div className="card" style={{ padding: 24 }}>
-          <p className="subtitle" style={{ marginBottom: 16 }}>
-            Effettua l&apos;accesso per gestire il tuo profilo.
-          </p>
-          <Link href="/accedi" className="btn-primary" style={{ width: 'auto' }}>
-            Accedi
-          </Link>
-        </div>
-      </div>
-    );
-  }
+  const occupatoFoto = uploadInCorso || rimozioneInCorso;
+  const occupatoAzione =
+    salvataggio || occupatoFoto || logoutInCorso || eliminazioneInCorso;
 
   return (
-    <div className="lp-page">
-      <header
-        className="lp-header"
+    <div className="card">
+      <div
         style={{
           display: 'flex',
           alignItems: 'flex-start',
           justifyContent: 'space-between',
-          gap: 16,
-          flexWrap: 'wrap',
+          gap: '12px',
         }}
       >
         <div>
-          <h1>Profilo</h1>
-          <p>Personalizza i tuoi dati</p>
+          <h1 className="title">Il mio profilo</h1>
+          <p className="subtitle">Personalizza i tuoi dati</p>
         </div>
 
         <button
           type="button"
           onClick={gestisciLogout}
+          disabled={occupatoAzione}
           className="btn-compact"
         >
-          Esci
+          {logoutInCorso ? 'Uscita...' : 'Esci'}
         </button>
-      </header>
+      </div>
 
       {errore && <div className="alert-error">{errore}</div>}
       {messaggio && <div className="alert-success">{messaggio}</div>}
 
-      <div className="lp-content-col">
-        <section className="card" style={{ padding: 24 }}>
-          {caricamento ? (
-            <p>Caricamento dati del profilo...</p>
-          ) : (
-            <form onSubmit={gestisciSalvataggio} className="lp-form-stack">
-              <div style={{ display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
-                {avatarUrl ? (
-                  <img
-                    src={avatarUrl}
-                    alt="Avatar profilo"
-                    className="nav-avatar-img"
-                    style={{ width: 64, height: 64 }}
-                  />
-                ) : (
-                  <span
-                    className="nav-avatar-placeholder"
-                    style={{ width: 64, height: 64, fontSize: 22 }}
-                  >
-                    {(nomeUtente.trim().charAt(0) || '?').toUpperCase()}
-                  </span>
-                )}
-
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                  <label htmlFor="avatar-file" className="label" style={{ marginBottom: 0 }}>
-                    Immagine profilo
-                  </label>
-                  <input
-                    id="avatar-file"
-                    type="file"
-                    accept="image/*"
-                    onChange={(e) => setFileAvatar(e.target.files?.[0] || null)}
-                  />
-                  {avatarUrl && (
-                    <div>
-                      <button
-                        type="button"
-                        onClick={gestisciRimuoviAvatar}
-                        disabled={salvataggio}
-                        className="btn-compact"
-                      >
-                        Rimuovi foto
-                      </button>
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              <div>
-                <label htmlFor="nome-utente" className="label">
-                  Nome utente *
-                </label>
-                <input
-                  id="nome-utente"
-                  type="text"
-                  required
-                  value={nomeUtente}
-                  onChange={(e) => setNomeUtente(e.target.value)}
-                  placeholder="Es. Marco_Roma"
-                  className="field-input"
-                />
-              </div>
-
-              <div>
-                <label htmlFor="zona-scambio" className="label">
-                  Zona di scambio a Roma
-                </label>
-                <input
-                  id="zona-scambio"
-                  type="text"
-                  value={zonaScambio}
-                  onChange={(e) => setZonaScambio(e.target.value)}
-                  placeholder="Es. San Giovanni, Tuscolana, Monti..."
-                  className="field-input"
-                />
-              </div>
-
-              <div>
-                <label htmlFor="bio-profilo" className="label">
-                  Bio / Note di lettura
-                </label>
-                <textarea
-                  id="bio-profilo"
-                  rows={4}
-                  value={bio}
-                  onChange={(e) => setBio(e.target.value)}
-                  placeholder="Qualche riga sui generi che preferisci o sulle tue abitudini di scambio..."
-                  className="field-input"
-                />
-              </div>
-
+      <div className="avatar-section">
+        {avatarUrl ? (
+          <img src={avatarUrl} alt={nomeUtente} className="avatar-img" />
+        ) : (
+          <div className="avatar-placeholder">
+            {nomeUtente?.trim()?.charAt(0).toUpperCase() || '?'}
+          </div>
+        )}
+        <div>
+          <label className="label" htmlFor="avatar-input" style={{ marginBottom: '4px' }}>
+            Immagine profilo
+          </label>
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px' }}>
+            <input
+              id="avatar-input"
+              type="file"
+              accept="image/*"
+              onChange={caricaAvatar}
+              disabled={occupatoFoto || occupatoAzione}
+              style={{ fontSize: '13px' }}
+            />
+            {avatarUrl && (
               <button
-                type="submit"
-                disabled={salvataggio}
-                className="btn-primary"
-                style={{ width: 'auto' }}
+                type="button"
+                onClick={rimuoviAvatar}
+                disabled={occupatoFoto || occupatoAzione}
+                className="btn-compact"
               >
-                {salvataggio ? 'Salvataggio...' : 'Salva modifiche'}
+                {rimozioneInCorso ? 'Rimozione...' : 'Rimuovi foto'}
               </button>
-            </form>
-          )}
-        </section>
+            )}
+          </div>
+          <div style={{ fontSize: '12px', color: 'var(--muted)', marginTop: '4px' }}>
+            {uploadInCorso
+              ? 'Caricamento in corso...'
+              : rimozioneInCorso
+                ? 'Eliminazione in corso...'
+                : 'JPG, PNG o WebP (max 2 MB)'}
+          </div>
+        </div>
+      </div>
 
-        <section className="card" style={{ padding: 24, borderColor: 'var(--status-booked)' }}>
-          <h2 className="title" style={{ fontSize: 18, marginBottom: 8 }}>
-            Eliminazione account
-          </h2>
-          <p className="subtitle" style={{ marginBottom: 16 }}>
-            Azione irreversibile: rimuoverà i dati del tuo profilo e terminerà la sessione.
-          </p>
+      <div className="info-box">
+        <div className="info-row">
+          <span className="info-label">Email</span>
+          <strong>{email}</strong>
+        </div>
+        <div className="info-row">
+          <span className="info-label">Iscritto dal</span>
+          <strong>{dataCreazione ? new Date(dataCreazione).toLocaleDateString('it-IT') : '-'}</strong>
+        </div>
+      </div>
 
-          <form onSubmit={gestisciEliminaAccount} className="lp-form-stack">
-            <div>
-              <label htmlFor="conferma-elimina" className="label">
-                Digita <strong>ELIMINA</strong> per confermare
-              </label>
-              <input
-                id="conferma-elimina"
-                type="text"
-                value={confermaEliminazione}
-                onChange={(e) => setConfermaEliminazione(e.target.value)}
-                placeholder="ELIMINA"
-                className="field-input"
-              />
-            </div>
+      <form onSubmit={salvaProfilo}>
+        <div>
+          <label className="label">Nome utente</label>
+          <input
+            type="text"
+            required
+            value={nomeUtente}
+            onChange={(e) => setNomeUtente(e.target.value)}
+            className="input"
+          />
+        </div>
 
-            <button
-              type="submit"
-              disabled={eliminazioneAccount}
-              className="btn-compact"
-              style={{ alignSelf: 'flex-start' }}
+        <div className="grid-2">
+          <div>
+            <label className="label">Città</label>
+            <select
+              value={citta}
+              onChange={(e) => setCitta(e.target.value)}
+              className="select"
             >
-              {eliminazioneAccount ? 'Eliminazione in corso...' : 'Elimina account'}
+              <option value="Roma">Roma</option>
+            </select>
+          </div>
+
+          <div>
+            <label className="label">Quartiere</label>
+            <select
+              value={quartiere}
+              onChange={(e) => setQuartiere(e.target.value)}
+              className="select"
+            >
+              <option value="">Seleziona quartiere...</option>
+              {QUARTIERI_ROMA.map((q) => (
+                <option key={q} value={q}>
+                  {q}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label className="label">Breve descrizione</label>
+          <textarea
+            maxLength={250}
+            placeholder="Racconta che generi ami leggere o in quali fasce orarie preferisci scambiare..."
+            value={descrizione}
+            onChange={(e) => setDescrizione(e.target.value)}
+            className="textarea"
+          />
+          <div className="char-count">{descrizione.length}/250 caratteri</div>
+        </div>
+
+        <button type="submit" className="btn-primary" disabled={occupatoAzione}>
+          {salvataggio ? 'Salvataggio...' : 'Salva profilo'}
+        </button>
+      </form>
+
+      <div
+        style={{
+          marginTop: '24px',
+          paddingTop: '18px',
+          borderTop: '1px solid var(--border, #e5e7eb)',
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          gap: '12px',
+          flexWrap: 'wrap',
+        }}
+      >
+        <div>
+          <div style={{ fontWeight: 600, fontSize: '14px' }}>Elimina profilo</div>
+          <div style={{ fontSize: '12px', color: 'var(--muted)' }}>
+            Azione irreversibile: rimuove definitivamente i dati del profilo e la foto associata.
+          </div>
+        </div>
+
+        {!confermaEliminazione ? (
+          <button
+            type="button"
+            onClick={() => setConfermaEliminazione(true)}
+            disabled={occupatoAzione}
+            className="btn-compact"
+          >
+            Elimina profilo
+          </button>
+        ) : (
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              onClick={eliminaProfilo}
+              disabled={occupatoAzione}
+              className="btn-compact"
+            >
+              {eliminazioneInCorso ? 'Eliminazione...' : 'Conferma eliminazione'}
             </button>
-          </form>
-        </section>
+            <button
+              type="button"
+              onClick={() => setConfermaEliminazione(false)}
+              disabled={occupatoAzione}
+              className="btn-compact"
+            >
+              Annulla
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );
