@@ -1,441 +1,442 @@
-import { NextResponse } from 'next/server';
-import { createClient } from '@supabase/supabase-js';
+'use client';
 
-export const dynamic = 'force-dynamic';
+import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { supabase } from '../../lib/supabase';
 
-const USER_AGENT = 'ScambioLibriRoma/1.0 (catalogo-isbn)';
+const BUCKET_AVATAR = 'avatars';
 
-const GENERI = [
-  'Narrativa',
-  'Fantasy',
-  'Fantascienza',
-  'Giallo / Thriller',
-  'Horror',
-  'Romanzo / Rosa',
-  'Avventura',
-  'Storico',
-  'Saggistica',
-  'Biografia',
-  'Fumetti / Manga',
-  'Poesia / Teatro',
-  'Ragazzi / Young Adult',
-  'Vario',
-];
+export default function ProfiloPage() {
+  const router = useRouter();
 
-const MAPPA_LINGUE = {
-  it: 'Italiano',
-  ita: 'Italiano',
-  en: 'Inglese',
-  eng: 'Inglese',
-  fr: 'Francese',
-  fre: 'Francese',
-  fra: 'Francese',
-  es: 'Spagnolo',
-  spa: 'Spagnolo',
-  de: 'Tedesco',
-  ger: 'Tedesco',
-  deu: 'Tedesco',
-  pt: 'Portoghese',
-  por: 'Portoghese',
-  ru: 'Russo',
-  rus: 'Russo',
-  la: 'Latino',
-  lat: 'Latino',
-  el: 'Greco',
-  gre: 'Greco',
-  ell: 'Greco',
-};
+  const [utente, setUtente] = useState(null);
+  const [controlloAuth, setControlloAuth] = useState(true);
 
-function getSupabaseClient() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key =
-    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const [nomeUtente, setNomeUtente] = useState('');
+  const [zonaScambio, setZonaScambio] = useState('');
+  const [bio, setBio] = useState('');
+  const [avatarUrl, setAvatarUrl] = useState('');
+  const [fileAvatar, setFileAvatar] = useState(null);
 
-  if (!url || !key) {
-    throw new Error(
-      'Configurazione Supabase mancante (NEXT_PUBLIC_SUPABASE_URL / NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY).'
-    );
-  }
+  const [caricamento, setCaricamento] = useState(false);
+  const [salvataggio, setSalvataggio] = useState(false);
+  const [eliminazioneAccount, setEliminazioneAccount] = useState(false);
+  const [confermaEliminazione, setConfermaEliminazione] = useState('');
+  const [messaggio, setMessaggio] = useState('');
+  const [errore, setErrore] = useState('');
 
-  return createClient(url, key);
-}
+  const caricaProfilo = useCallback(async (userId) => {
+    if (!userId) return;
+    setCaricamento(true);
+    setErrore('');
 
-function pulisciTesto(val) {
-  if (!val) return '';
-  return String(val).replace(/\s+/g, ' ').trim();
-}
-
-function normalizzaIsbn(raw) {
-  if (!raw) return '';
-  return String(raw).replace(/[^0-9Xx]/g, '').toUpperCase();
-}
-
-function isbn10Valido(isbn10) {
-  if (!/^\d{9}[\dX]$/.test(isbn10)) return false;
-  let somma = 0;
-  for (let i = 0; i < 9; i += 1) {
-    somma += (i + 1) * Number(isbn10[i]);
-  }
-  const ultimo = isbn10[9] === 'X' ? 10 : Number(isbn10[9]);
-  somma += 10 * ultimo;
-  return somma % 11 === 0;
-}
-
-function isbn13Valido(isbn13) {
-  if (!/^\d{13}$/.test(isbn13)) return false;
-  let somma = 0;
-  for (let i = 0; i < 12; i += 1) {
-    const peso = i % 2 === 0 ? 1 : 3;
-    somma += peso * Number(isbn13[i]);
-  }
-  const check = (10 - (somma % 10)) % 10;
-  return check === Number(isbn13[12]);
-}
-
-function isbnValido(isbn) {
-  if (isbn.length === 10) return isbn10Valido(isbn);
-  if (isbn.length === 13) return isbn13Valido(isbn);
-  return false;
-}
-
-function calcolaCheckDigitIsbn10(corpo9) {
-  let somma = 0;
-  for (let i = 0; i < 9; i += 1) {
-    somma += (i + 1) * Number(corpo9[i]);
-  }
-  const resto = somma % 11;
-  return resto === 10 ? 'X' : String(resto);
-}
-
-function calcolaCheckDigitIsbn13(corpo12) {
-  let somma = 0;
-  for (let i = 0; i < 12; i += 1) {
-    somma += (i % 2 === 0 ? 1 : 3) * Number(corpo12[i]);
-  }
-  return String((10 - (somma % 10)) % 10);
-}
-
-function ottieniVariantiIsbn(isbn) {
-  const varianti = [isbn];
-
-  if (isbn.length === 13 && isbn.startsWith('978')) {
-    const corpo9 = isbn.slice(3, 12);
-    const isbn10 = corpo9 + calcolaCheckDigitIsbn10(corpo9);
-    if (isbn10Valido(isbn10) && !varianti.includes(isbn10)) {
-      varianti.push(isbn10);
-    }
-  } else if (isbn.length === 10) {
-    const corpo12 = '978' + isbn.slice(0, 9);
-    const isbn13 = corpo12 + calcolaCheckDigitIsbn13(corpo12);
-    if (isbn13Valido(isbn13) && !varianti.includes(isbn13)) {
-      varianti.push(isbn13);
-    }
-  }
-
-  return varianti;
-}
-
-function normalizzaLingua(codice) {
-  if (!codice) return '';
-  const pulito = String(codice).toLowerCase().trim();
-  const base = pulito.split(/[-_/]/).pop();
-  return MAPPA_LINGUE[base] || pulito.toUpperCase();
-}
-
-function mappaGenere(categorie) {
-  const testo = (Array.isArray(categorie) ? categorie.join(' ') : String(categorie || ''))
-    .toLowerCase();
-
-  if (!testo) return 'Vario';
-  if (/fantasy|fantastico|magia|draghi/.test(testo)) return 'Fantasy';
-  if (/science fiction|sci-?fi|fantascienza|cyberpunk|space/.test(testo)) return 'Fantascienza';
-  if (/mystery|thriller|crime|detective|giallo|noir|poliziesco/.test(testo)) return 'Giallo / Thriller';
-  if (/horror|terrore|gotico/.test(testo)) return 'Horror';
-  if (/romance|love|romanzo rosa|rosa/.test(testo)) return 'Romanzo / Rosa';
-  if (/adventure|avventura/.test(testo)) return 'Avventura';
-  if (/history|historical|storia|storico/.test(testo)) return 'Storico';
-  if (/biography|autobiography|memoir|biografia/.test(testo)) return 'Biografia';
-  if (/comic|manga|graphic novel|fumetti/.test(testo)) return 'Fumetti / Manga';
-  if (/poetry|drama|theater|theatre|poesia|teatro/.test(testo)) return 'Poesia / Teatro';
-  if (/juvenile|young adult|\bya\b|children|ragazzi/.test(testo)) return 'Ragazzi / Young Adult';
-  if (/fiction|novel|narrativa|literary/.test(testo)) return 'Narrativa';
-  if (/non-?fiction|philosophy|politics|science|psychology|essay|saggistica|filosofia|psicologia/.test(testo)) {
-    return 'Saggistica';
-  }
-
-  return GENERI.includes(testo) ? testo : 'Vario';
-}
-
-function estraiNomiAutori(lista) {
-  if (!Array.isArray(lista)) return [];
-  const nomi = [];
-  for (const item of lista.slice(0, 4)) {
-    const nome = pulisciTesto(typeof item === 'string' ? item : item && item.name);
-    if (nome && !nomi.includes(nome)) {
-      nomi.push(nome);
-    }
-  }
-  return nomi;
-}
-
-async function fetchJsonSicuro(url, extraHeaders) {
-  const headers = Object.assign({ 'User-Agent': USER_AGENT }, extraHeaders || {});
-  const res = await fetch(url, {
-    headers,
-    signal: AbortSignal.timeout(5500),
-    cache: 'no-store',
-  });
-  if (!res.ok) return null;
-  return res.json();
-}
-
-async function recuperaAutoriDaRiferimenti(riferimenti) {
-  if (!Array.isArray(riferimenti) || riferimenti.length === 0) return [];
-  const nomi = [];
-
-  for (const ref of riferimenti.slice(0, 3)) {
-    const key = ref && (ref.key || (ref.author && ref.author.key));
-    if (!key) continue;
     try {
-      const datiAutore = await fetchJsonSicuro('https://openlibrary.org' + key + '.json');
-      const nome = pulisciTesto(datiAutore && datiAutore.name);
-      if (nome && !nomi.includes(nome)) {
-        nomi.push(nome);
+      const [{ data: profilo, error: errProfilo }, { data: dettagli, error: errDettagli }] =
+        await Promise.all([
+          supabase
+            .from('profili')
+            .select('nome_utente')
+            .eq('id', userId)
+            .maybeSingle(),
+          supabase
+            .from('profili_dettagli')
+            .select('zona_scambio, bio, avatar_url')
+            .eq('id', userId)
+            .maybeSingle(),
+        ]);
+
+      if (errProfilo) throw errProfilo;
+      if (errDettagli) throw errDettagli;
+
+      setNomeUtente(profilo?.nome_utente || '');
+      setZonaScambio(dettagli?.zona_scambio || '');
+      setBio(dettagli?.bio || '');
+      setAvatarUrl(dettagli?.avatar_url || '');
+    } catch (err) {
+      setErrore(err.message || 'Impossibile caricare i dati del profilo.');
+    } finally {
+      setCaricamento(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      const user = session?.user || null;
+      setUtente(user);
+      setControlloAuth(false);
+      if (user) {
+        caricaProfilo(user.id);
       }
-    } catch (_e) {}
+    });
+
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+      const user = session?.user || null;
+      setUtente(user);
+      if (user) {
+        caricaProfilo(user.id);
+      } else {
+        setNomeUtente('');
+        setZonaScambio('');
+        setBio('');
+        setAvatarUrl('');
+        setFileAvatar(null);
+      }
+    });
+
+    return () => {
+      listener.subscription.unsubscribe();
+    };
+  }, [caricaProfilo]);
+
+  function estraiPathAvatarDaUrl(url) {
+    if (!url) return null;
+    const marker = `/storage/v1/object/public/${BUCKET_AVATAR}/`;
+    const idx = url.indexOf(marker);
+    if (idx === -1) return null;
+    const percorso = url.slice(idx + marker.length).split('?')[0];
+    return decodeURIComponent(percorso);
   }
 
-  return nomi;
-}
+  async function caricaNuovoAvatar(userId, file) {
+    const estensione = (file.name.split('.').pop() || 'jpg')
+      .toLowerCase()
+      .replace(/[^a-z0-9]/g, '');
+    const nomeFile = `${userId}/avatar-${Date.now()}.${estensione || 'jpg'}`;
 
-async function cercaSingoloSuOpenLibrary(codice) {
-  let libro = null;
-  try {
-    libro = await fetchJsonSicuro(
-      'https://openlibrary.org/isbn/' + encodeURIComponent(codice) + '.json'
-    );
-  } catch (_e) {
-    return null;
+    const { error: uploadError } = await supabase.storage
+      .from(BUCKET_AVATAR)
+      .upload(nomeFile, file, { upsert: true });
+
+    if (uploadError) throw uploadError;
+
+    const { data: publicData } = supabase.storage
+      .from(BUCKET_AVATAR)
+      .getPublicUrl(nomeFile);
+
+    const vecchioPath = estraiPathAvatarDaUrl(avatarUrl);
+    if (vecchioPath && vecchioPath !== nomeFile) {
+      await supabase.storage.from(BUCKET_AVATAR).remove([vecchioPath]);
+    }
+
+    return publicData?.publicUrl || '';
   }
 
-  if (!libro || typeof libro !== 'object') return null;
+  async function gestisciRimuoviAvatar() {
+    if (!utente || !avatarUrl) return;
+    setErrore('');
+    setMessaggio('');
+    setSalvataggio(true);
 
-  let autori = estraiNomiAutori(libro.authors);
-  if (autori.length === 0 && Array.isArray(libro.authors)) {
-    autori = await recuperaAutoriDaRiferimenti(libro.authors);
-  }
-
-  let work = null;
-  if (Array.isArray(libro.works) && libro.works[0] && libro.works[0].key) {
     try {
-      work = await fetchJsonSicuro('https://openlibrary.org' + libro.works[0].key + '.json');
-      if (work && autori.length === 0) {
-        autori = estraiNomiAutori(work.authors);
-        if (autori.length === 0 && Array.isArray(work.authors)) {
-          autori = await recuperaAutoriDaRiferimenti(work.authors);
-        }
+      const vecchioPath = estraiPathAvatarDaUrl(avatarUrl);
+      if (vecchioPath) {
+        await supabase.storage.from(BUCKET_AVATAR).remove([vecchioPath]);
       }
-    } catch (_e) {}
-  }
 
-  let codiceLingua = '';
-  if (Array.isArray(libro.languages) && libro.languages[0] && libro.languages[0].key) {
-    codiceLingua = libro.languages[0].key;
-  } else if (work && Array.isArray(work.languages) && work.languages[0] && work.languages[0].key) {
-    codiceLingua = work.languages[0].key;
-  }
+      const { error: errUpdate } = await supabase
+        .from('profili_dettagli')
+        .upsert({
+          id: utente.id,
+          avatar_url: null,
+        });
 
-  const categorie = [
-    ...(Array.isArray(libro.subjects) ? libro.subjects : []),
-    ...(work && Array.isArray(work.subjects) ? work.subjects : []),
-  ];
+      if (errUpdate) throw errUpdate;
 
-  const pagineRaw = Number(libro.number_of_pages);
-  const pagine = Number.isInteger(pagineRaw) && pagineRaw > 0 ? pagineRaw : null;
-
-  const scheda = {
-    titolo: pulisciTesto(libro.title || (work && work.title)),
-    autore: autori.join(', '),
-    genere: mappaGenere(categorie),
-    lingua: normalizzaLingua(codiceLingua),
-    editore:
-      Array.isArray(libro.publishers) && libro.publishers[0]
-        ? pulisciTesto(libro.publishers[0])
-        : '',
-    pagine,
-    formato: pulisciTesto(libro.physical_dimensions),
-  };
-
-  if (!scheda.titolo && !scheda.autore && !scheda.editore) {
-    return null;
-  }
-
-  return scheda;
-}
-
-async function cercaSuOpenLibrary(variantiIsbn) {
-  for (const codice of variantiIsbn) {
-    const risultato = await cercaSingoloSuOpenLibrary(codice);
-    if (risultato) return risultato;
-  }
-  return null;
-}
-
-function estraiSchedaGoogleVolume(info) {
-  if (!info) return null;
-
-  let formato = '';
-  if (info.dimensions) {
-    const parti = [
-      pulisciTesto(info.dimensions.height),
-      pulisciTesto(info.dimensions.width),
-      pulisciTesto(info.dimensions.thickness),
-    ].filter(Boolean);
-    if (parti.length > 0) {
-      formato = parti.join(' x ');
+      setAvatarUrl('');
+      setFileAvatar(null);
+      setMessaggio('Immagine del profilo rimossa.');
+      window.dispatchEvent(new Event('profilo-aggiornato'));
+    } catch (err) {
+      setErrore(err.message || "Impossibile rimuovere l'immagine del profilo.");
+    } finally {
+      setSalvataggio(false);
     }
   }
 
-  const pagineRaw = Number(info.pageCount);
-  const pagine = Number.isInteger(pagineRaw) && pagineRaw > 0 ? pagineRaw : null;
-  const autori = estraiNomiAutori(info.authors);
+  async function gestisciSalvataggio(e) {
+    e.preventDefault();
+    if (!utente) return;
 
-  const scheda = {
-    titolo: pulisciTesto(info.title),
-    autore: autori.join(', '),
-    genere: mappaGenere(info.categories),
-    lingua: normalizzaLingua(info.language),
-    editore: pulisciTesto(info.publisher),
-    pagine,
-    formato,
-  };
+    setErrore('');
+    setMessaggio('');
 
-  if (!scheda.titolo && !scheda.autore && !scheda.editore) {
-    return null;
-  }
+    const nomePulito = nomeUtente.trim();
+    if (!nomePulito) {
+      setErrore('Il nome utente è obbligatorio.');
+      return;
+    }
 
-  return scheda;
-}
-
-async function cercaSuGoogleBooks(variantiIsbn) {
-  const queryDaProvare = [];
-  for (const codice of variantiIsbn) {
-    queryDaProvare.push('https://www.googleapis.com/books/v1/volumes?q=isbn:' + encodeURIComponent(codice));
-  }
-  for (const codice of variantiIsbn) {
-    queryDaProvare.push('https://www.googleapis.com/books/v1/volumes?q=' + encodeURIComponent(codice));
-  }
-
-  for (const url of queryDaProvare) {
+    setSalvataggio(true);
     try {
-      const dati = await fetchJsonSicuro(url);
-      const items = dati && Array.isArray(dati.items) ? dati.items : [];
-      for (const item of items) {
-        const scheda = estraiSchedaGoogleVolume(item && item.volumeInfo);
-        if (scheda && scheda.titolo) {
-          return scheda;
-        }
+      let urlFinaleAvatar = avatarUrl || null;
+      if (fileAvatar) {
+        urlFinaleAvatar = await caricaNuovoAvatar(utente.id, fileAvatar);
       }
-      if (items[0]) {
-        const schedaFallback = estraiSchedaGoogleVolume(items[0].volumeInfo);
-        if (schedaFallback) return schedaFallback;
-      }
-    } catch (_e) {}
-  }
 
-  return null;
-}
+      const { error: errProfilo } = await supabase
+        .from('profili')
+        .upsert({
+          id: utente.id,
+          nome_utente: nomePulito,
+        });
 
-function unisciDatiApi(ol, gb) {
-  if (!ol && !gb) return null;
+      if (errProfilo) throw errProfilo;
 
-  const genereScelto =
-    (ol && ol.genere && ol.genere !== 'Vario' ? ol.genere : '') ||
-    (gb && gb.genere && gb.genere !== 'Vario' ? gb.genere : '') ||
-    'Vario';
+      const { error: errDettagli } = await supabase
+        .from('profili_dettagli')
+        .upsert({
+          id: utente.id,
+          zona_scambio: zonaScambio.trim() || null,
+          bio: bio.trim() || null,
+          avatar_url: urlFinaleAvatar,
+        });
 
-  const base = {
-    titolo: (ol && ol.titolo) || (gb && gb.titolo) || '',
-    autore: (ol && ol.autore) || (gb && gb.autore) || '',
-    genere: genereScelto,
-    lingua: (ol && ol.lingua) || (gb && gb.lingua) || '',
-    editore: (ol && ol.editore) || (gb && gb.editore) || '',
-    pagine: (ol && ol.pagine) || (gb && gb.pagine) || null,
-    formato: (ol && ol.formato) || (gb && gb.formato) || '',
-  };
+      if (errDettagli) throw errDettagli;
 
-  if (!base.titolo && !base.autore && !base.editore) {
-    return null;
-  }
-
-  let fonte = 'misto';
-  if (ol && !gb) fonte = 'openlibrary';
-  else if (!ol && gb) fonte = 'googlebooks';
-
-  return { ...base, fonte };
-}
-
-export async function GET(request) {
-  const { searchParams } = new URL(request.url);
-  const isbn = normalizzaIsbn(searchParams.get('isbn'));
-
-  if (!isbn || !isbnValido(isbn)) {
-    return NextResponse.json(
-      { errore: 'Inserisci un codice ISBN valido (10 o 13 cifre).' },
-      { status: 400 }
-    );
-  }
-
-  let supabase;
-  try {
-    supabase = getSupabaseClient();
-  } catch (err) {
-    return NextResponse.json(
-      { errore: err.message },
-      { status: 500 }
-    );
-  }
-
-  const variantiIsbn = ottieniVariantiIsbn(isbn);
-
-  const { data: schedeEsistenti, error: dbError } = await supabase
-    .from('catalogo_libri')
-    .select('id, isbn, origine, titolo, autore, genere, lingua, editore, pagine, formato, data_creazione')
-    .in('isbn', variantiIsbn)
-    .order('data_creazione', { ascending: true });
-
-  if (dbError) {
-    return NextResponse.json(
-      { errore: 'Errore durante la consultazione del catalogo.' },
-      { status: 500 }
-    );
-  }
-
-  const schedaApiDb = (schedeEsistenti || []).find((s) => s.origine === 'api') || null;
-  const variantiManuali = (schedeEsistenti || []).filter((s) => s.origine === 'manual');
-
-  let propostaApi = schedaApiDb ? { ...schedaApiDb, fonte: 'catalogo' } : null;
-  if (!propostaApi) {
-    const [datiOl, datiGb] = await Promise.all([
-      cercaSuOpenLibrary(variantiIsbn),
-      cercaSuGoogleBooks(variantiIsbn),
-    ]);
-    const uniti = unisciDatiApi(datiOl, datiGb);
-    if (uniti) {
-      propostaApi = {
-        id: null,
-        isbn,
-        origine: 'api',
-        ...uniti,
-      };
+      setAvatarUrl(urlFinaleAvatar || '');
+      setFileAvatar(null);
+      setMessaggio('Profilo aggiornato con successo.');
+      window.dispatchEvent(new Event('profilo-aggiornato'));
+    } catch (err) {
+      setErrore(err.message || 'Errore durante il salvataggio del profilo.');
+    } finally {
+      setSalvataggio(false);
     }
   }
 
-  return NextResponse.json({
-    isbn,
-    variantiProvate: variantiIsbn,
-    schedaApi: propostaApi,
-    variantiManuali,
-  });
+  async function gestisciLogout() {
+    setErrore('');
+    await supabase.auth.signOut();
+    router.push('/accedi');
+    router.refresh();
+  }
+
+  async function gestisciEliminaAccount(e) {
+    e.preventDefault();
+    if (!utente) return;
+
+    if (confermaEliminazione.trim().toUpperCase() !== 'ELIMINA') {
+      setErrore('Scrivi ELIMINA nel campo di conferma per procedere.');
+      return;
+    }
+
+    setEliminazioneAccount(true);
+    setErrore('');
+
+    try {
+      const vecchioPath = estraiPathAvatarDaUrl(avatarUrl);
+      if (vecchioPath) {
+        await supabase.storage.from(BUCKET_AVATAR).remove([vecchioPath]);
+      }
+
+      // Se hai una RPC o endpoint dedicato per cancellare l'utente auth.users, chiamalo qui
+      await supabase.from('profili_dettagli').delete().eq('id', utente.id);
+      await supabase.from('profili').delete().eq('id', utente.id);
+      await supabase.auth.signOut();
+
+      router.push('/');
+      router.refresh();
+    } catch (err) {
+      setErrore(err.message || "Impossibile completare l'eliminazione dell'account.");
+      setEliminazioneAccount(false);
+    }
+  }
+
+  if (controlloAuth) {
+    return (
+      <div className="lp-page">
+        <p>Caricamento...</p>
+      </div>
+    );
+  }
+
+  if (!utente) {
+    return (
+      <div className="lp-page">
+        <header className="lp-header">
+          <h1>Profilo</h1>
+          <p>Personalizza i tuoi dati</p>
+        </header>
+
+        <div className="card" style={{ padding: 24 }}>
+          <p className="subtitle" style={{ marginBottom: 16 }}>
+            Effettua l&apos;accesso per gestire il tuo profilo.
+          </p>
+          <Link href="/accedi" className="btn-primary" style={{ width: 'auto' }}>
+            Accedi
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="lp-page">
+      <header
+        className="lp-header"
+        style={{
+          display: 'flex',
+          alignItems: 'flex-start',
+          justifyContent: 'space-between',
+          gap: 16,
+          flexWrap: 'wrap',
+        }}
+      >
+        <div>
+          <h1>Profilo</h1>
+          <p>Personalizza i tuoi dati</p>
+        </div>
+
+        <button
+          type="button"
+          onClick={gestisciLogout}
+          className="btn-compact"
+        >
+          Esci
+        </button>
+      </header>
+
+      {errore && <div className="alert-error">{errore}</div>}
+      {messaggio && <div className="alert-success">{messaggio}</div>}
+
+      <div className="lp-content-col">
+        <section className="card" style={{ padding: 24 }}>
+          {caricamento ? (
+            <p>Caricamento dati del profilo...</p>
+          ) : (
+            <form onSubmit={gestisciSalvataggio} className="lp-form-stack">
+              <div style={{ display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
+                {avatarUrl ? (
+                  <img
+                    src={avatarUrl}
+                    alt="Avatar profilo"
+                    className="nav-avatar-img"
+                    style={{ width: 64, height: 64 }}
+                  />
+                ) : (
+                  <span
+                    className="nav-avatar-placeholder"
+                    style={{ width: 64, height: 64, fontSize: 22 }}
+                  >
+                    {(nomeUtente.trim().charAt(0) || '?').toUpperCase()}
+                  </span>
+                )}
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  <label htmlFor="avatar-file" className="label" style={{ marginBottom: 0 }}>
+                    Immagine profilo
+                  </label>
+                  <input
+                    id="avatar-file"
+                    type="file"
+                    accept="image/*"
+                    onChange={(e) => setFileAvatar(e.target.files?.[0] || null)}
+                  />
+                  {avatarUrl && (
+                    <div>
+                      <button
+                        type="button"
+                        onClick={gestisciRimuoviAvatar}
+                        disabled={salvataggio}
+                        className="btn-compact"
+                      >
+                        Rimuovi foto
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div>
+                <label htmlFor="nome-utente" className="label">
+                  Nome utente *
+                </label>
+                <input
+                  id="nome-utente"
+                  type="text"
+                  required
+                  value={nomeUtente}
+                  onChange={(e) => setNomeUtente(e.target.value)}
+                  placeholder="Es. Marco_Roma"
+                  className="field-input"
+                />
+              </div>
+
+              <div>
+                <label htmlFor="zona-scambio" className="label">
+                  Zona di scambio a Roma
+                </label>
+                <input
+                  id="zona-scambio"
+                  type="text"
+                  value={zonaScambio}
+                  onChange={(e) => setZonaScambio(e.target.value)}
+                  placeholder="Es. San Giovanni, Tuscolana, Monti..."
+                  className="field-input"
+                />
+              </div>
+
+              <div>
+                <label htmlFor="bio-profilo" className="label">
+                  Bio / Note di lettura
+                </label>
+                <textarea
+                  id="bio-profilo"
+                  rows={4}
+                  value={bio}
+                  onChange={(e) => setBio(e.target.value)}
+                  placeholder="Qualche riga sui generi che preferisci o sulle tue abitudini di scambio..."
+                  className="field-input"
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={salvataggio}
+                className="btn-primary"
+                style={{ width: 'auto' }}
+              >
+                {salvataggio ? 'Salvataggio...' : 'Salva modifiche'}
+              </button>
+            </form>
+          )}
+        </section>
+
+        <section className="card" style={{ padding: 24, borderColor: 'var(--status-booked)' }}>
+          <h2 className="title" style={{ fontSize: 18, marginBottom: 8 }}>
+            Eliminazione account
+          </h2>
+          <p className="subtitle" style={{ marginBottom: 16 }}>
+            Azione irreversibile: rimuoverà i dati del tuo profilo e terminerà la sessione.
+          </p>
+
+          <form onSubmit={gestisciEliminaAccount} className="lp-form-stack">
+            <div>
+              <label htmlFor="conferma-elimina" className="label">
+                Digita <strong>ELIMINA</strong> per confermare
+              </label>
+              <input
+                id="conferma-elimina"
+                type="text"
+                value={confermaEliminazione}
+                onChange={(e) => setConfermaEliminazione(e.target.value)}
+                placeholder="ELIMINA"
+                className="field-input"
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={eliminazioneAccount}
+              className="btn-compact"
+              style={{ alignSelf: 'flex-start' }}
+            >
+              {eliminazioneAccount ? 'Eliminazione in corso...' : 'Elimina account'}
+            </button>
+          </form>
+        </section>
+      </div>
+    </div>
+  );
 }
