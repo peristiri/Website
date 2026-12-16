@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { supabase } from '../../lib/supabase';
 
 const QUARTIERI_ROMA = [
@@ -27,7 +28,7 @@ function estraiPercorsoDaUrl(url, uid) {
   if (!url || !uid) return null;
   try {
     const senzaQuery = String(url).split('?')[0];
-    const marcatore = `/avatar/`;
+    const marcatore = '/avatar/';
     const idx = senzaQuery.indexOf(marcatore);
     if (idx !== -1) {
       const percorso = senzaQuery.slice(idx + marcatore.length);
@@ -70,6 +71,8 @@ async function eliminaVecchiAvatarStorage(uid, currentAvatarUrl) {
 }
 
 export default function ProfiloPage() {
+  const router = useRouter();
+
   const [userId, setUserId] = useState(null);
   const [email, setEmail] = useState('');
   const [dataCreazione, setDataCreazione] = useState('');
@@ -84,6 +87,9 @@ export default function ProfiloPage() {
   const [salvataggio, setSalvataggio] = useState(false);
   const [uploadInCorso, setUploadInCorso] = useState(false);
   const [rimozioneInCorso, setRimozioneInCorso] = useState(false);
+  const [logoutInCorso, setLogoutInCorso] = useState(false);
+  const [confermaEliminazione, setConfermaEliminazione] = useState(false);
+  const [eliminazioneInCorso, setEliminazioneInCorso] = useState(false);
   const [messaggio, setMessaggio] = useState('');
   const [errore, setErrore] = useState('');
 
@@ -276,6 +282,64 @@ export default function ProfiloPage() {
     setSalvataggio(false);
   }
 
+  async function gestisciLogout() {
+    setErrore('');
+    setMessaggio('');
+    setLogoutInCorso(true);
+
+    const { error } = await supabase.auth.signOut();
+    if (error) {
+      setErrore('Errore durante la disconnessione.');
+      setLogoutInCorso(false);
+      return;
+    }
+
+    setUserId(null);
+    window.dispatchEvent(new Event('profilo-aggiornato'));
+    router.push('/accedi');
+    router.refresh();
+  }
+
+  async function eliminaProfilo() {
+    if (!userId) return;
+
+    setErrore('');
+    setMessaggio('');
+    setEliminazioneInCorso(true);
+
+    await eliminaVecchiAvatarStorage(userId, avatarUrl);
+
+    const { error: errDettagli } = await supabase
+      .from('profili_dettagli')
+      .delete()
+      .eq('id', userId);
+
+    if (errDettagli) {
+      setErrore('Impossibile eliminare i dettagli del profilo.');
+      setEliminazioneInCorso(false);
+      return;
+    }
+
+    const { error: errProfilo } = await supabase
+      .from('profili')
+      .delete()
+      .eq('id', userId);
+
+    if (errProfilo) {
+      setErrore(
+        'Impossibile eliminare il profilo: verifica eventuali dati collegati (come libri o portafoglio) o le regole del database.'
+      );
+      setEliminazioneInCorso(false);
+      return;
+    }
+
+    await supabase.auth.signOut();
+    setUserId(null);
+    window.dispatchEvent(new Event('profilo-aggiornato'));
+    router.push('/accedi');
+    router.refresh();
+  }
+
   if (caricamento) {
     return <p style={{ textAlign: 'center', color: 'var(--muted)' }}>Caricamento profilo...</p>;
   }
@@ -293,6 +357,8 @@ export default function ProfiloPage() {
   }
 
   const occupatoFoto = uploadInCorso || rimozioneInCorso;
+  const occupatoAzione =
+    salvataggio || occupatoFoto || logoutInCorso || eliminazioneInCorso;
 
   return (
     <div className="card">
@@ -320,14 +386,14 @@ export default function ProfiloPage() {
               type="file"
               accept="image/*"
               onChange={caricaAvatar}
-              disabled={occupatoFoto}
+              disabled={occupatoFoto || occupatoAzione}
               style={{ fontSize: '13px' }}
             />
             {avatarUrl && (
               <button
                 type="button"
                 onClick={rimuoviAvatar}
-                disabled={occupatoFoto}
+                disabled={occupatoFoto || occupatoAzione}
                 className="btn-compact"
               >
                 {rimozioneInCorso ? 'Rimozione...' : 'Rimuovi foto'}
@@ -408,10 +474,77 @@ export default function ProfiloPage() {
           <div className="char-count">{descrizione.length}/250 caratteri</div>
         </div>
 
-        <button type="submit" className="btn-primary" disabled={salvataggio}>
+        <button type="submit" className="btn-primary" disabled={occupatoAzione}>
           {salvataggio ? 'Salvataggio...' : 'Salva profilo'}
         </button>
       </form>
+
+      <div
+        style={{
+          marginTop: '24px',
+          paddingTop: '18px',
+          borderTop: '1px solid var(--border, #e5e7eb)',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '12px',
+        }}
+      >
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+          <div>
+            <div style={{ fontWeight: 600, fontSize: '14px' }}>Sessione</div>
+            <div style={{ fontSize: '12px', color: 'var(--muted)' }}>
+              Esci dal tuo account su questo dispositivo.
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={gestisciLogout}
+            disabled={occupatoAzione}
+            className="btn-compact"
+          >
+            {logoutInCorso ? 'Uscita...' : 'Esci (Logout)'}
+          </button>
+        </div>
+
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+          <div>
+            <div style={{ fontWeight: 600, fontSize: '14px' }}>Elimina profilo</div>
+            <div style={{ fontSize: '12px', color: 'var(--muted)' }}>
+              Rimuove i dati del profilo e la foto associata.
+            </div>
+          </div>
+
+          {!confermaEliminazione ? (
+            <button
+              type="button"
+              onClick={() => setConfermaEliminazione(true)}
+              disabled={occupatoAzione}
+              className="btn-compact"
+            >
+              Elimina profilo
+            </button>
+          ) : (
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                onClick={eliminaProfilo}
+                disabled={occupatoAzione}
+                className="btn-compact"
+              >
+                {eliminazioneInCorso ? 'Eliminazione...' : 'Conferma eliminazione'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfermaEliminazione(false)}
+                disabled={occupatoAzione}
+                className="btn-compact"
+              >
+                Annulla
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
     </div>
   );
 }
