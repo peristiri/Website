@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import { supabase } from '../../lib/supabase';
 
 const GENERI = [
@@ -23,8 +24,9 @@ const GENERI = [
 
 export default function ScambiPage() {
   const [utenteId, setUtenteId] = useState(null);
+  const [controlloAuth, setControlloAuth] = useState(true);
   const [annunci, setAnnunci] = useState([]);
-  const [caricamento, setCaricamento] = useState(true);
+  const [caricamento, setCaricamento] = useState(false);
   const [errore, setErrore] = useState('');
 
   const [testoRicerca, setTestoRicerca] = useState('');
@@ -93,14 +95,23 @@ export default function ScambiPage() {
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
-      setUtenteId(session?.user?.id || null);
+      const uid = session?.user?.id || null;
+      setUtenteId(uid);
+      setControlloAuth(false);
+      if (uid) {
+        caricaBacheca();
+      }
     });
 
     const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
-      setUtenteId(session?.user?.id || null);
+      const uid = session?.user?.id || null;
+      setUtenteId(uid);
+      if (uid) {
+        caricaBacheca();
+      } else {
+        setAnnunci([]);
+      }
     });
-
-    caricaBacheca();
 
     return () => {
       listener.subscription.unsubscribe();
@@ -152,6 +163,34 @@ export default function ScambiPage() {
     setGenereSelezionato('Tutti i generi');
     setLinguaFiltro('');
     setSoloAltriUtenti(false);
+  }
+
+  if (controlloAuth) {
+    return (
+      <div className="lp-page">
+        <p>Caricamento...</p>
+      </div>
+    );
+  }
+
+  if (!utenteId) {
+    return (
+      <div className="lp-page">
+        <header className="lp-header">
+          <h1>Bacheca Scambi</h1>
+          <p>Esplora i libri disponibili nella community e filtra per titolo, autore, genere o lingua.</p>
+        </header>
+
+        <div className="card" style={{ padding: 24 }}>
+          <p className="subtitle" style={{ marginBottom: 16 }}>
+            Effettua l&apos;accesso per visualizzare la Bacheca Scambi.
+          </p>
+          <Link href="/accedi" className="btn-primary" style={{ width: 'auto' }}>
+            Accedi
+          </Link>
+        </div>
+      </div>
+    );
   }
 
   return (
