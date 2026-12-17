@@ -20,7 +20,7 @@ const SCRIPT_TEMA_INIZIALE = `
 const VOCI_NAVIGAZIONE = [
   { href: '/', label: 'Home', privata: false },
   { href: '/scambi', label: 'Bacheca Scambi', privata: true },
-  { href: '/miei-scambi', label: 'I miei scambi', privata: true },
+  { href: '/miei-scambi', label: 'Gestione Scambi', privata: true },
   { href: '/libreria', label: 'Libreria Personale', privata: true },
   { href: '/portafoglio', label: 'Portafoglio Personale', privata: true },
   { href: '/informazioni', label: 'Informazioni', privata: false },
