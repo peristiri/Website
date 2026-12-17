@@ -358,7 +358,7 @@ export default function ProfiloPage() {
           <p className="subtitle" style={{ marginBottom: '16px' }}>
             Effettua l&apos;accesso per visualizzare e modificare il tuo profilo.
           </p>
-          <Link href="/accedi" className="btn-primary">
+          <Link href="/accedi" className="btn-primary" style={{ width: 'auto' }}>
             Accedi
           </Link>
         </div>
