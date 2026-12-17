@@ -10,14 +10,14 @@ function ContatoriHome({ libriDisponibili = '—', tokenScambiati = '—' }) {
     <div className="grid-2" style={{ marginTop: '18px', marginBottom: '20px' }}>
       <div className="info-box" style={{ marginBottom: 0 }}>
         <div className="info-row">
-          <span className="info-label">Libri disponibili</span>
+          <span className="info-label">Libri attualmente disponibili</span>
           <strong>{libriDisponibili}</strong>
         </div>
       </div>
 
       <div className="info-box" style={{ marginBottom: 0 }}>
         <div className="info-row">
-          <span className="info-label">Token scambiati</span>
+          <span className="info-label">Token totali scambiati</span>
           <strong>{tokenScambiati}</strong>
         </div>
       </div>
