@@ -25,14 +25,40 @@ const GENERI = [
 export default function ScambiPage() {
   const [utenteId, setUtenteId] = useState(null);
   const [controlloAuth, setControlloAuth] = useState(true);
+  const [pagDisponibili, setPagDisponibili] = useState(0);
   const [annunci, setAnnunci] = useState([]);
   const [caricamento, setCaricamento] = useState(false);
+  const [richiestaInCorsoId, setRichiestaInCorsoId] = useState(null);
   const [errore, setErrore] = useState('');
+  const [messaggio, setMessaggio] = useState('');
 
   const [testoRicerca, setTestoRicerca] = useState('');
   const [genereSelezionato, setGenereSelezionato] = useState('Tutti i generi');
   const [linguaFiltro, setLinguaFiltro] = useState('');
   const [soloAltriUtenti, setSoloAltriUtenti] = useState(false);
+
+  const caricaPagUtente = useCallback(async (uid) => {
+    if (!uid) {
+      setPagDisponibili(0);
+      return;
+    }
+
+    try {
+      const { data, error } = await supabase
+        .from('portafogli')
+        .select('saldo_pag, pag_bloccati')
+        .eq('utente_id', uid)
+        .maybeSingle();
+
+      if (error) throw error;
+
+      const saldo = Number(data?.saldo_pag ?? 0);
+      const bloccati = Number(data?.pag_bloccati ?? 0);
+      setPagDisponibili(Math.max(0, saldo - bloccati));
+    } catch (_err) {
+      setPagDisponibili(0);
+    }
+  }, []);
 
   const caricaBacheca = useCallback(async () => {
     setCaricamento(true);
@@ -57,7 +83,6 @@ export default function ScambiPage() {
             formato
           )
         `)
-        .eq('disponibile', true)
         .order('data_aggiunta', { ascending: false });
 
       if (error) throw error;
@@ -99,6 +124,7 @@ export default function ScambiPage() {
       setUtenteId(uid);
       setControlloAuth(false);
       if (uid) {
+        caricaPagUtente(uid);
         caricaBacheca();
       }
     });
@@ -107,8 +133,10 @@ export default function ScambiPage() {
       const uid = session?.user?.id || null;
       setUtenteId(uid);
       if (uid) {
+        caricaPagUtente(uid);
         caricaBacheca();
       } else {
+        setPagDisponibili(0);
         setAnnunci([]);
       }
     });
@@ -116,7 +144,43 @@ export default function ScambiPage() {
     return () => {
       listener.subscription.unsubscribe();
     };
-  }, [caricaBacheca]);
+  }, [caricaBacheca, caricaPagUtente]);
+
+  async function gestisciRichiediScambio(riga) {
+    if (!utenteId || !riga?.id) return;
+
+    setErrore('');
+    setMessaggio('');
+
+    if (riga.disponibile === false) {
+      setErrore('Questo libro è già prenotato.');
+      return;
+    }
+
+    if (pagDisponibili < 1) {
+      setErrore('Non hai Pag disponibili per richiedere questo scambio.');
+      return;
+    }
+
+    setRichiestaInCorsoId(riga.id);
+    try {
+      const { error } = await supabase.rpc('richiedi_scambio', {
+        p_libreria_utente_id: riga.id,
+      });
+
+      if (error) throw error;
+
+      setMessaggio(
+        `Scambio richiesto per "${riga.catalogo_libri?.titolo || 'il libro'}": 1 Pag bloccato in stato WIP e libro segnato come prenotato.`
+      );
+
+      await Promise.all([caricaBacheca(), caricaPagUtente(utenteId)]);
+    } catch (err) {
+      setErrore(err.message || 'Impossibile inviare la richiesta di scambio.');
+    } finally {
+      setRichiestaInCorsoId(null);
+    }
+  }
 
   const annunciFiltrati = useMemo(() => {
     const query = testoRicerca.trim().toLowerCase();
@@ -197,9 +261,13 @@ export default function ScambiPage() {
     <div className="lp-page">
       <header className="lp-header">
         <h1>Bacheca Scambi</h1>
-        <p>Esplora i libri disponibili nella community e filtra per titolo, autore, genere o lingua.</p>
+        <p>
+          Esplora i libri disponibili nella community e filtra per titolo, autore, genere o lingua ·{' '}
+          <strong>Pag disponibili: {pagDisponibili}</strong>
+        </p>
       </header>
 
+      {messaggio && <div className="alert-success">{messaggio}</div>}
       {errore && <div className="alert-error">{errore}</div>}
 
       <div className="lp-grid">
@@ -277,25 +345,42 @@ export default function ScambiPage() {
 
         <section className="lp-content-col" style={{ gap: 14 }}>
           <div className="lp-section-head">
-            <h2>Libri disponibili ({annunciFiltrati.length})</h2>
-            <span className="lp-legend-item" style={{ fontSize: 13, color: 'var(--muted)' }}>
-              <span className="lp-dot lp-dot--available" />
-              Disponibile per lo scambio
-            </span>
+            <h2>Libri in bacheca ({annunciFiltrati.length})</h2>
+            <div className="lp-legend" style={{ fontSize: 13, color: 'var(--muted)' }}>
+              <span className="lp-legend-item">
+                <span className="lp-dot lp-dot--available" />
+                Disponibile
+              </span>
+              <span className="lp-legend-item">
+                <span className="lp-dot lp-dot--booked" />
+                Prenotato
+              </span>
+            </div>
           </div>
 
           {caricamento ? (
             <p>Caricamento bacheca...</p>
           ) : annunciFiltrati.length === 0 ? (
             <div className="lp-book-card" style={{ borderStyle: 'dashed', color: 'var(--muted)' }}>
-              Nessun libro disponibile corrisponde ai filtri selezionati.
+              Nessun libro corrisponde ai filtri selezionati.
             </div>
           ) : (
             <ul className="lp-book-list">
               {annunciFiltrati.map((riga) => {
                 const libro = riga.catalogo_libri;
+                const disponibile = riga.disponibile !== false;
+                const statoLabel = disponibile ? 'Disponibile' : 'Prenotato';
                 const proprietario = riga.nome_proprietario || 'Lettore della community';
                 const isMioLibro = Boolean(utenteId && riga.utente_id === utenteId);
+                const inCorso = richiestaInCorsoId === riga.id;
+                const senzaPag = pagDisponibili < 1;
+
+                let titoloBottone = 'Richiedi scambio';
+                if (!disponibile) {
+                  titoloBottone = 'Libro già prenotato';
+                } else if (senzaPag) {
+                  titoloBottone = 'Serve almeno 1 Pag disponibile per richiedere uno scambio';
+                }
 
                 return (
                   <li key={riga.id} className="lp-book-card">
@@ -318,19 +403,26 @@ export default function ScambiPage() {
                     <div className="lp-book-actions">
                       <span
                         role="status"
-                        aria-label="Disponibile"
-                        title="Disponibile"
-                        className="lp-dot lp-dot--available"
+                        aria-label={statoLabel}
+                        title={statoLabel}
+                        className={`lp-dot ${disponibile ? 'lp-dot--available' : 'lp-dot--booked'}`}
                       />
                       {!isMioLibro && (
                         <button
                           type="button"
-                          disabled
-                          title="Funzionalità di richiesta scambio in arrivo"
+                          disabled={!disponibile || senzaPag || inCorso}
+                          onClick={() => gestisciRichiediScambio(riga)}
+                          title={titoloBottone}
                           className="btn-compact"
-                          style={{ opacity: 0.7 }}
+                          style={{
+                            opacity: !disponibile || senzaPag || inCorso ? 0.65 : 1,
+                          }}
                         >
-                          Richiedi scambio
+                          {inCorso
+                            ? 'Invio...'
+                            : !disponibile
+                              ? 'Prenotato'
+                              : 'Richiedi scambio'}
                         </button>
                       )}
                     </div>
