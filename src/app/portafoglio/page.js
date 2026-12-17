@@ -21,11 +21,33 @@ function formattaImportoPag(importo) {
   return `${segno}${num} Pag`;
 }
 
+function ottieniStatoMovimento(stato) {
+  switch (stato) {
+    case 'WIP':
+      return {
+        label: 'In corso (WIP)',
+        color: 'var(--status-booked)',
+      };
+    case 'DELETED':
+      return {
+        label: 'Annullato',
+        color: 'var(--muted)',
+      };
+    case 'COMPLETED':
+    default:
+      return {
+        label: 'Completato',
+        color: 'var(--status-available)',
+      };
+  }
+}
+
 export default function PortafoglioPersonalePage() {
   const [utente, setUtente] = useState(null);
   const [controlloAuth, setControlloAuth] = useState(true);
 
   const [saldoPag, setSaldoPag] = useState(0);
+  const [pagBloccati, setPagBloccati] = useState(0);
   const [ultimaModifica, setUltimaModifica] = useState('');
   const [movimenti, setMovimenti] = useState([]);
   const [caricamento, setCaricamento] = useState(false);
@@ -43,12 +65,12 @@ export default function PortafoglioPersonalePage() {
       ] = await Promise.all([
         supabase
           .from('portafogli')
-          .select('saldo_pag, ultima_modifica')
+          .select('saldo_pag, pag_bloccati, ultima_modifica')
           .eq('utente_id', userId)
           .maybeSingle(),
         supabase
           .from('movimenti_pag')
-          .select('id, importo, descrizione, tipo, creato_il')
+          .select('id, importo, descrizione, tipo, stato, creato_il')
           .eq('utente_id', userId)
           .order('creato_il', { ascending: false }),
       ]);
@@ -57,6 +79,7 @@ export default function PortafoglioPersonalePage() {
       if (errMovimenti) throw errMovimenti;
 
       setSaldoPag(Number(portafoglio?.saldo_pag ?? 0));
+      setPagBloccati(Number(portafoglio?.pag_bloccati ?? 0));
       setUltimaModifica(portafoglio?.ultima_modifica || '');
       setMovimenti(listaMovimenti || []);
     } catch (err) {
@@ -83,6 +106,7 @@ export default function PortafoglioPersonalePage() {
         caricaDatiPag(user.id);
       } else {
         setSaldoPag(0);
+        setPagBloccati(0);
         setUltimaModifica('');
         setMovimenti([]);
       }
@@ -125,11 +149,13 @@ export default function PortafoglioPersonalePage() {
     );
   }
 
+  const pagDisponibili = Math.max(0, saldoPag - pagBloccati);
+
   return (
     <div className="lp-page">
       <header className="lp-header">
         <h1>Portafoglio Personale</h1>
-        <p>Controlla i Pag disponibili e lo storico dei movimenti legati ai tuoi scambi.</p>
+        <p>Controlla i Pag disponibili, quelli bloccati in scambi in corso e lo storico dei movimenti.</p>
       </header>
 
       <div
@@ -148,14 +174,45 @@ export default function PortafoglioPersonalePage() {
 
       <div className="lp-content-col">
         <section className="card" style={{ padding: 24 }}>
-          <div className="lp-book-details" style={{ marginTop: 0, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-            Pag disponibili
+          <div className="lp-form-row-2" style={{ gap: 20, alignItems: 'baseline' }}>
+            <div>
+              <div
+                className="lp-book-details"
+                style={{ marginTop: 0, textTransform: 'uppercase', letterSpacing: '0.04em' }}
+              >
+                Pag disponibili
+              </div>
+              <div
+                className="title"
+                style={{ fontSize: 34, marginTop: 6, color: 'var(--accent)' }}
+              >
+                {caricamento ? '...' : `${pagDisponibili} Pag`}
+              </div>
+            </div>
+
+            <div>
+              <div
+                className="lp-book-details"
+                style={{ marginTop: 0, textTransform: 'uppercase', letterSpacing: '0.04em' }}
+              >
+                Pag bloccati (scambi WIP)
+              </div>
+              <div
+                className="title"
+                style={{
+                  fontSize: 28,
+                  marginTop: 6,
+                  color: pagBloccati > 0 ? 'var(--status-booked)' : 'var(--muted)',
+                }}
+              >
+                {caricamento ? '...' : `${pagBloccati} Pag`}
+              </div>
+            </div>
           </div>
-          <div className="title" style={{ fontSize: 34, marginTop: 6, color: 'var(--accent)' }}>
-            {caricamento ? '...' : `${saldoPag} Pag`}
-          </div>
-          <p className="subtitle" style={{ marginTop: 6, marginBottom: 0 }}>
-            Valuta interna della community utilizzata per gli scambi di libri
+
+          <p className="subtitle" style={{ marginTop: 12, marginBottom: 0 }}>
+            Saldo complessivo: <strong>{caricamento ? '...' : `${saldoPag} Pag`}</strong> · Valuta
+            interna della community utilizzata per gli scambi di libri
             {ultimaModifica ? ` · Aggiornato al ${formattaData(ultimaModifica)}` : ''}.
           </p>
         </section>
@@ -176,6 +233,8 @@ export default function PortafoglioPersonalePage() {
               {movimenti.map((mov) => {
                 const importoNum = Number(mov.importo || 0);
                 const isPositivo = importoNum >= 0;
+                const statoInfo = ottieniStatoMovimento(mov.stato);
+                const isAnnullato = mov.stato === 'DELETED';
 
                 return (
                   <li key={mov.id} className="lp-book-card">
@@ -186,6 +245,10 @@ export default function PortafoglioPersonalePage() {
                       <div className="lp-book-details">
                         {formattaData(mov.creato_il)}
                         {mov.tipo ? ` · ${mov.tipo}` : ''}
+                        {' · '}
+                        <span style={{ color: statoInfo.color, fontWeight: 600 }}>
+                          {statoInfo.label}
+                        </span>
                       </div>
                     </div>
 
@@ -193,7 +256,12 @@ export default function PortafoglioPersonalePage() {
                       <strong
                         style={{
                           fontSize: 15,
-                          color: isPositivo ? 'var(--status-available)' : 'var(--status-booked)',
+                          color: isAnnullato
+                            ? 'var(--muted)'
+                            : isPositivo
+                              ? 'var(--status-available)'
+                              : 'var(--status-booked)',
+                          textDecoration: isAnnullato ? 'line-through' : 'none',
                           whiteSpace: 'nowrap',
                         }}
                       >
