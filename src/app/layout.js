@@ -18,11 +18,11 @@ const SCRIPT_TEMA_INIZIALE = `
 `;
 
 const VOCI_NAVIGAZIONE = [
-  { href: '/', label: 'Home' },
-  { href: '/scambi', label: 'Bacheca Scambi' },
-  { href: '/libreria', label: 'Libreria Personale' },
-  { href: '/portafoglio', label: 'Portafoglio Personale' },
-  { href: '/informazioni', label: 'Informazioni' },
+  { href: '/', label: 'Home', privata: false },
+  { href: '/scambi', label: 'Bacheca Scambi', privata: true },
+  { href: '/libreria', label: 'Libreria Personale', privata: true },
+  { href: '/portafoglio', label: 'Portafoglio Personale', privata: true },
+  { href: '/informazioni', label: 'Informazioni', privata: false },
 ];
 
 export default function RootLayout({ children }) {
@@ -179,10 +179,47 @@ export default function RootLayout({ children }) {
             <aside className="app-sidebar" aria-label="Navigazione principale">
               <nav className="app-sidebar-nav">
                 {VOCI_NAVIGAZIONE.map((voce) => {
+                  const bloccata = voce.privata && !autenticato;
                   const attiva =
                     voce.href === '/'
                       ? pathname === '/'
                       : pathname.startsWith(voce.href);
+
+                  if (bloccata) {
+                    return (
+                      <span
+                        key={voce.href}
+                        className="app-sidebar-link"
+                        title="Accedi per sbloccare"
+                        aria-disabled="true"
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: '8px',
+                          opacity: 0.55,
+                          cursor: 'not-allowed',
+                          color: 'var(--muted)',
+                        }}
+                      >
+                        <span>{voce.label}</span>
+                        <svg
+                          width="14"
+                          height="14"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          aria-hidden="true"
+                        >
+                          <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
+                          <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                        </svg>
+                      </span>
+                    );
+                  }
 
                   return (
                     <Link
