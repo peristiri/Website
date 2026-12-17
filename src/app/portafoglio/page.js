@@ -195,7 +195,7 @@ export default function PortafoglioPersonalePage() {
                 className="lp-book-details"
                 style={{ marginTop: 0, textTransform: 'uppercase', letterSpacing: '0.04em' }}
               >
-                Pag bloccati (scambi WIP)
+                Pag bloccati (scambi in corso)
               </div>
               <div
                 className="title"
