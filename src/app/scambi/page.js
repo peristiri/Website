@@ -269,6 +269,19 @@ export default function ScambiPage() {
 
       {messaggio && <div className="alert-success">{messaggio}</div>}
       {errore && <div className="alert-error">{errore}</div>}
+      {!errore && pagDisponibili < 1 && (
+        <div
+          role="status"
+          className="info-box"
+          style={{
+            marginBottom: 16,
+            borderColor: 'var(--status-booked)',
+          }}
+        >
+          <strong>Nessun Pag disponibile per nuove richieste:</strong> hai 0 Pag disponibili. Per
+          richiedere un libro serve almeno 1 Pag libero (non bloccato in scambi in corso).
+        </div>
+      )}
 
       <div className="lp-grid">
         <aside className="lp-form-panel" aria-label="Filtri di ricerca">
@@ -408,22 +421,42 @@ export default function ScambiPage() {
                         className={`lp-dot ${disponibile ? 'lp-dot--available' : 'lp-dot--booked'}`}
                       />
                       {!isMioLibro && (
-                        <button
-                          type="button"
-                          disabled={!disponibile || senzaPag || inCorso}
-                          onClick={() => gestisciRichiediScambio(riga)}
-                          title={titoloBottone}
-                          className="btn-compact"
+                        <div
                           style={{
-                            opacity: !disponibile || senzaPag || inCorso ? 0.65 : 1,
+                            display: 'flex',
+                            flexDirection: 'column',
+                            alignItems: 'flex-end',
+                            gap: 4,
                           }}
                         >
-                          {inCorso
-                            ? 'Invio...'
-                            : !disponibile
-                              ? 'Prenotato'
-                              : 'Richiedi scambio'}
-                        </button>
+                          <button
+                            type="button"
+                            disabled={!disponibile || senzaPag || inCorso}
+                            onClick={() => gestisciRichiediScambio(riga)}
+                            title={titoloBottone}
+                            className="btn-compact"
+                            style={{
+                              opacity: !disponibile || senzaPag || inCorso ? 0.65 : 1,
+                            }}
+                          >
+                            {inCorso
+                              ? 'Invio...'
+                              : !disponibile
+                                ? 'Prenotato'
+                                : 'Richiedi scambio'}
+                          </button>
+                          {disponibile && senzaPag && (
+                            <span
+                              style={{
+                                fontSize: 11,
+                                color: 'var(--status-booked)',
+                                fontWeight: 600,
+                              }}
+                            >
+                              Servono 1 Pag disponibili
+                            </span>
+                          )}
+                        </div>
                       )}
                     </div>
                   </li>
