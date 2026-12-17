@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, useCallback } from 'react';
+import Link from 'next/link';
 import { supabase } from '../../lib/supabase';
 
 const GENERI = [
@@ -307,8 +308,17 @@ export default function LibreriaPage() {
       <div className="lp-page">
         <header className="lp-header">
           <h1>Libreria Personale</h1>
-          <p>Effettua l&apos;accesso per gestire i libri disponibili allo scambio.</p>
+          <p>Gestisci i libri che metti a disposizione per lo scambio e monitora quelli già prenotati.</p>
         </header>
+
+        <div className="card" style={{ padding: 24 }}>
+          <p className="subtitle" style={{ marginBottom: 16 }}>
+            Effettua l&apos;accesso per visualizzare e gestire la tua Libreria Personale.
+          </p>
+          <Link href="/accedi" className="btn-primary" style={{ width: 'auto' }}>
+            Accedi
+          </Link>
+        </div>
       </div>
     );
   }
