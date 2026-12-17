@@ -5,6 +5,26 @@ import Link from 'next/link';
 import { supabase } from '../lib/supabase';
 import { BENVENUTO_HOME, NOVITA_SITO } from '../data/contenutiHome';
 
+function ContatoriHome({ libriDisponibili = '—', tokenScambiati = '—' }) {
+  return (
+    <div className="grid-2" style={{ marginTop: '18px', marginBottom: '20px' }}>
+      <div className="info-box" style={{ marginBottom: 0 }}>
+        <div className="info-row">
+          <span className="info-label">Libri disponibili</span>
+          <strong>{libriDisponibili}</strong>
+        </div>
+      </div>
+
+      <div className="info-box" style={{ marginBottom: 0 }}>
+        <div className="info-row">
+          <span className="info-label">Token scambiati</span>
+          <strong>{tokenScambiati}</strong>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function HomePage() {
   const [sessione, setSessione] = useState(null);
   const [controlloSessione, setControlloSessione] = useState(true);
@@ -30,12 +50,14 @@ export default function HomePage() {
         <p
           style={{
             marginTop: '12px',
-            marginBottom: !controlloSessione && !sessione ? '24px' : 0,
+            marginBottom: !controlloSessione && !sessione ? '8px' : 0,
             whiteSpace: 'pre-line',
           }}
         >
           {BENVENUTO_HOME.testo}
         </p>
+
+        <ContatoriHome libriDisponibili="—" tokenScambiati="—" />
 
         {!controlloSessione && !sessione && (
           <Link href="/accedi" className="btn-primary">
