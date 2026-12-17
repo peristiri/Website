@@ -346,12 +346,22 @@ export default function ProfiloPage() {
 
   if (!userId) {
     return (
-      <div className="card">
-        <h1 className="title">Accesso richiesto</h1>
-        <p className="subtitle">Devi effettuare l&apos;accesso per visualizzare e modificare il tuo profilo.</p>
-        <Link href="/accedi" className="btn-primary">
-          Vai al login
-        </Link>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+        <header>
+          <h1 className="title">Il mio profilo</h1>
+          <p className="subtitle" style={{ marginBottom: 0 }}>
+            Personalizza i tuoi dati, il quartiere di riferimento e l&apos;immagine del profilo.
+          </p>
+        </header>
+
+        <div className="card">
+          <p className="subtitle" style={{ marginBottom: '16px' }}>
+            Effettua l&apos;accesso per visualizzare e modificare il tuo profilo.
+          </p>
+          <Link href="/accedi" className="btn-primary">
+            Accedi
+          </Link>
+        </div>
       </div>
     );
   }
