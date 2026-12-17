@@ -420,7 +420,18 @@ export default function ScambiPage() {
                         title={statoLabel}
                         className={`lp-dot ${disponibile ? 'lp-dot--available' : 'lp-dot--booked'}`}
                       />
-                      {!isMioLibro && (
+                      {isMioLibro ? (
+                        <span
+                          style={{
+                            fontSize: 11,
+                            color: 'var(--status-booked)',
+                            fontWeight: 600,
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
+                          Tuo libro (non richiedibile)
+                        </span>
+                      ) : (
                         <div
                           style={{
                             display: 'flex',
