@@ -208,17 +208,21 @@ export default function RootLayout({ children }) {
                       display: 'flex',
                       flexDirection: 'column',
                       gap: '4px',
-                      marginTop: idx === 0 ? 0 : '16px',
+                      marginTop: idx === 0 ? 0 : '18px',
+                      paddingTop: idx === 0 ? 0 : '14px',
+                      borderTop:
+                        idx === 0 ? 'none' : '1px solid var(--border, rgba(128,128,128,0.2))',
                     }}
                   >
                     <div
                       style={{
-                        fontSize: '11px',
+                        fontSize: '12px',
                         fontWeight: 700,
                         textTransform: 'uppercase',
-                        letterSpacing: '0.06em',
-                        color: 'var(--muted)',
-                        padding: '0 10px 4px',
+                        letterSpacing: '0.05em',
+                        color: 'var(--text, currentColor)',
+                        opacity: 0.78,
+                        padding: '0 10px 6px',
                       }}
                     >
                       {sezione.titolo}
