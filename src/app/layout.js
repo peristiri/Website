@@ -32,6 +32,7 @@ const SEZIONI_NAVIGAZIONE = [
       { href: '/miei-scambi', label: 'I Miei Scambi', privata: true },
       { href: '/libreria', label: 'Libreria', privata: true },
       { href: '/portafoglio', label: 'Portafoglio', privata: true },
+      { href: '/profilo', label: 'Profilo', privata: true },
     ],
   },
 ];
