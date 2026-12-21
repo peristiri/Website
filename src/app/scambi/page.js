@@ -27,7 +27,7 @@ export default function ScambiPage() {
   const [controlloAuth, setControlloAuth] = useState(true);
   const [pagDisponibili, setPagDisponibili] = useState(0);
   const [annunci, setAnnunci] = useState([]);
-  const [caricamento, setCaricamento] = useState(false);
+  const [caricamento, setCaricamento] = useState(true);
   const [richiestaInCorsoId, setRichiestaInCorsoId] = useState(null);
   const [errore, setErrore] = useState('');
   const [messaggio, setMessaggio] = useState('');
@@ -36,6 +36,8 @@ export default function ScambiPage() {
   const [genereSelezionato, setGenereSelezionato] = useState('Tutti i generi');
   const [linguaFiltro, setLinguaFiltro] = useState('');
   const [soloAltriUtenti, setSoloAltriUtenti] = useState(false);
+
+  const isOspite = !controlloAuth && !utenteId;
 
   const caricaPagUtente = useCallback(async (uid) => {
     if (!uid) {
@@ -60,7 +62,42 @@ export default function ScambiPage() {
     }
   }, []);
 
-  const caricaBacheca = useCallback(async () => {
+  const caricaBachecaPubblica = useCallback(async () => {
+    setCaricamento(true);
+    setErrore('');
+    try {
+      const { data, error } = await supabase.rpc('get_bacheca_pubblica');
+      if (error) throw error;
+
+      const normalizzati = (data || []).map((riga) => ({
+        id: riga.id,
+        utente_id: null,
+        condizioni: riga.condizioni || null,
+        disponibile: riga.disponibile !== false,
+        data_aggiunta: riga.data_aggiunta,
+        nome_proprietario: null,
+        catalogo_libri: {
+          id: riga.catalogo_libro_id,
+          isbn: riga.isbn,
+          titolo: riga.titolo,
+          autore: riga.autore,
+          genere: riga.genere,
+          lingua: riga.lingua,
+          editore: riga.editore,
+          pagine: riga.pagine,
+          formato: riga.formato,
+        },
+      }));
+
+      setAnnunci(normalizzati);
+    } catch (err) {
+      setErrore(err.message || 'Impossibile caricare la Bacheca Scambi.');
+    } finally {
+      setCaricamento(false);
+    }
+  }, []);
+
+  const caricaBachecaAutenticata = useCallback(async () => {
     setCaricamento(true);
     setErrore('');
     try {
@@ -69,6 +106,7 @@ export default function ScambiPage() {
         .select(`
           id,
           utente_id,
+          condizioni,
           disponibile,
           data_aggiunta,
           catalogo_libri (
@@ -119,32 +157,36 @@ export default function ScambiPage() {
   }, []);
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session } }) => {
+    let attivo = true;
+
+    async function sincronizzaSessione(session) {
+      if (!attivo) return;
       const uid = session?.user?.id || null;
       setUtenteId(uid);
       setControlloAuth(false);
+
       if (uid) {
-        caricaPagUtente(uid);
-        caricaBacheca();
+        await Promise.all([caricaPagUtente(uid), caricaBachecaAutenticata()]);
+      } else {
+        setPagDisponibili(0);
+        setSoloAltriUtenti(false);
+        await caricaBachecaPubblica();
       }
+    }
+
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      sincronizzaSessione(session);
     });
 
     const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
-      const uid = session?.user?.id || null;
-      setUtenteId(uid);
-      if (uid) {
-        caricaPagUtente(uid);
-        caricaBacheca();
-      } else {
-        setPagDisponibili(0);
-        setAnnunci([]);
-      }
+      sincronizzaSessione(session);
     });
 
     return () => {
+      attivo = false;
       listener.subscription.unsubscribe();
     };
-  }, [caricaBacheca, caricaPagUtente]);
+  }, [caricaBachecaAutenticata, caricaBachecaPubblica, caricaPagUtente]);
 
   async function gestisciRichiediScambio(riga) {
     if (!utenteId || !riga?.id) return;
@@ -174,7 +216,7 @@ export default function ScambiPage() {
         `Scambio richiesto per "${riga.catalogo_libri?.titolo || 'il libro'}": 1 Pag bloccato in stato WIP e libro segnato come prenotato.`
       );
 
-      await Promise.all([caricaBacheca(), caricaPagUtente(utenteId)]);
+      await Promise.all([caricaBachecaAutenticata(), caricaPagUtente(utenteId)]);
     } catch (err) {
       setErrore(err.message || 'Impossibile inviare la richiesta di scambio.');
     } finally {
@@ -229,47 +271,49 @@ export default function ScambiPage() {
     setSoloAltriUtenti(false);
   }
 
-  if (controlloAuth) {
-    return (
-      <div className="lp-page">
-        <p>Caricamento...</p>
-      </div>
-    );
-  }
-
-  if (!utenteId) {
-    return (
-      <div className="lp-page">
-        <header className="lp-header">
-          <h1>Bacheca Scambi</h1>
-          <p>Esplora i libri disponibili nella community e filtra per titolo, autore, genere o lingua.</p>
-        </header>
-
-        <div className="card" style={{ padding: 24 }}>
-          <p className="subtitle" style={{ marginBottom: 16 }}>
-            Effettua l&apos;accesso per visualizzare la Bacheca Scambi.
-          </p>
-          <Link href="/accedi" className="btn-primary" style={{ width: 'auto' }}>
-            Accedi
-          </Link>
-        </div>
-      </div>
-    );
-  }
-
   return (
     <div className="lp-page">
       <header className="lp-header">
-        <h1>Bacheca Scambi</h1>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+          <h1 style={{ margin: 0 }}>Bacheca Scambi</h1>
+          {isOspite && (
+            <span
+              style={{
+                fontSize: 12,
+                fontWeight: 600,
+                padding: '3px 10px',
+                borderRadius: 999,
+                border: '1px solid var(--border, #d1d5db)',
+                color: 'var(--muted)',
+              }}
+            >
+              Catalogo in anteprima
+            </span>
+          )}
+        </div>
+
         <p>
-          Esplora i libri disponibili nella community e filtra per titolo, autore, genere o lingua ·{' '}
-          <strong>Pag disponibili: {pagDisponibili}</strong>
+          {isOspite ? (
+            <>
+              Esplora i libri disponibili in bacheca.{' '}
+              <Link href="/accedi" style={{ fontWeight: 600 }}>
+                Accedi
+              </Link>{' '}
+              per vedere i lettori e richiedere uno scambio.
+            </>
+          ) : (
+            <>
+              Esplora i libri disponibili nella community e filtra per titolo, autore, genere o lingua ·{' '}
+              <strong>Pag disponibili: {pagDisponibili}</strong>
+            </>
+          )}
         </p>
       </header>
 
       {messaggio && <div className="alert-success">{messaggio}</div>}
       {errore && <div className="alert-error">{errore}</div>}
-      {!errore && pagDisponibili < 1 && (
+
+      {!controlloAuth && utenteId && !errore && pagDisponibili < 1 && (
         <div
           role="status"
           className="info-box"
@@ -406,11 +450,15 @@ export default function ScambiPage() {
                         {libro?.editore} · {libro?.lingua}
                         {libro?.pagine ? ` · ${libro.pagine} pp.` : ''}
                         {libro?.formato ? ` · ${libro.formato}` : ''}
+                        {riga.condizioni ? ` · Condizioni: ${riga.condizioni}` : ''}
                       </div>
-                      <div className="lp-book-details" style={{ marginTop: 6 }}>
-                        Proposto da <strong>{proprietario}</strong>
-                        {isMioLibro ? ' (tuo libro)' : ''}
-                      </div>
+
+                      {!isOspite && (
+                        <div className="lp-book-details" style={{ marginTop: 6 }}>
+                          Proposto da <strong>{proprietario}</strong>
+                          {isMioLibro ? ' (tuo libro)' : ''}
+                        </div>
+                      )}
                     </div>
 
                     <div className="lp-book-actions">
@@ -420,7 +468,16 @@ export default function ScambiPage() {
                         title={statoLabel}
                         className={`lp-dot ${disponibile ? 'lp-dot--available' : 'lp-dot--booked'}`}
                       />
-                      {isMioLibro ? (
+
+                      {isOspite ? (
+                        <Link
+                          href="/accedi"
+                          className="btn-compact"
+                          style={{ whiteSpace: 'nowrap' }}
+                        >
+                          Accedi per richiedere
+                        </Link>
+                      ) : isMioLibro ? (
                         <span
                           style={{
                             fontSize: 11,
