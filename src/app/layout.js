@@ -17,18 +17,29 @@ const SCRIPT_TEMA_INIZIALE = `
 })();
 `;
 
-const VOCI_NAVIGAZIONE = [
-  { href: '/', label: 'Home', privata: false },
-  { href: '/scambi', label: 'Bacheca Scambi', privata: true },
-  { href: '/miei-scambi', label: 'I Miei Scambi', privata: true },
-  { href: '/libreria', label: 'Libreria Personale', privata: true },
-  { href: '/portafoglio', label: 'Portafoglio Personale', privata: true },
-  { href: '/informazioni', label: 'Informazioni', privata: false },
+const SEZIONI_NAVIGAZIONE = [
+  {
+    titolo: 'Esplora',
+    voci: [
+      { href: '/', label: 'Home', privata: false },
+      { href: '/scambi', label: 'Bacheca Scambi', privata: false },
+      { href: '/informazioni', label: 'Informazioni', privata: false },
+    ],
+  },
+  {
+    titolo: 'Area Personale',
+    voci: [
+      { href: '/miei-scambi', label: 'I Miei Scambi', privata: true },
+      { href: '/libreria', label: 'Libreria', privata: true },
+      { href: '/portafoglio', label: 'Portafoglio', privata: true },
+    ],
+  },
 ];
 
 export default function RootLayout({ children }) {
   const pathname = usePathname();
   const [autenticato, setAutenticato] = useState(false);
+  const [verificaAuth, setVerificaAuth] = useState(true);
   const [avatarUrl, setAvatarUrl] = useState('');
   const [iniziale, setIniziale] = useState('?');
   const [tema, setTema] = useState('light');
@@ -71,11 +82,13 @@ export default function RootLayout({ children }) {
     supabase.auth.getSession().then(({ data: { session } }) => {
       setAutenticato(Boolean(session));
       caricaDatiUtente(session?.user?.id);
+      setVerificaAuth(false);
     });
 
     const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
       setAutenticato(Boolean(session));
       caricaDatiUtente(session?.user?.id);
+      setVerificaAuth(false);
     });
 
     const gestisciAggiornamentoProfilo = () => {
@@ -123,7 +136,7 @@ export default function RootLayout({ children }) {
                 ☰
               </button>
               <Link href="/" className="brand">
-                Scambio Libri Roma
+                BookLoop
               </Link>
             </div>
 
@@ -153,7 +166,15 @@ export default function RootLayout({ children }) {
                 <span className="theme-switch-thumb" aria-hidden="true" />
               </button>
 
-              {autenticato ? (
+              {verificaAuth ? (
+                <span
+                  className="nav-link"
+                  style={{ opacity: 0.6, pointerEvents: 'none' }}
+                  aria-hidden="true"
+                >
+                  ...
+                </span>
+              ) : autenticato ? (
                 <Link
                   href="/profilo"
                   className="nav-avatar-link"
@@ -179,64 +200,89 @@ export default function RootLayout({ children }) {
           {sidebarAperta && (
             <aside className="app-sidebar" aria-label="Navigazione principale">
               <nav className="app-sidebar-nav">
-                {VOCI_NAVIGAZIONE.map((voce) => {
-                  const bloccata = voce.privata && !autenticato;
-                  const attiva =
-                    voce.href === '/'
-                      ? pathname === '/'
-                      : pathname.startsWith(voce.href);
-
-                  if (bloccata) {
-                    return (
-                      <span
-                        key={voce.href}
-                        className="app-sidebar-link"
-                        title="Accedi per sbloccare"
-                        aria-disabled="true"
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          gap: '8px',
-                          opacity: 0.55,
-                          cursor: 'not-allowed',
-                          color: 'var(--muted)',
-                        }}
-                      >
-                        <span>{voce.label}</span>
-                        <svg
-                          width="14"
-                          height="14"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="2"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          aria-hidden="true"
-                        >
-                          <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
-                          <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-                        </svg>
-                      </span>
-                    );
-                  }
-
-                  return (
-                    <Link
-                      key={voce.href}
-                      href={voce.href}
-                      onClick={() => {
-                        if (window.innerWidth < 768) {
-                          setSidebarAperta(false);
-                        }
+                {SEZIONI_NAVIGAZIONE.map((sezione, idx) => (
+                  <div
+                    key={sezione.titolo}
+                    style={{
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '4px',
+                      marginTop: idx === 0 ? 0 : '16px',
+                    }}
+                  >
+                    <div
+                      style={{
+                        fontSize: '11px',
+                        fontWeight: 700,
+                        textTransform: 'uppercase',
+                        letterSpacing: '0.06em',
+                        color: 'var(--muted)',
+                        padding: '0 10px 4px',
                       }}
-                      className={`app-sidebar-link ${attiva ? 'is-active' : ''}`}
                     >
-                      {voce.label}
-                    </Link>
-                  );
-                })}
+                      {sezione.titolo}
+                    </div>
+
+                    {sezione.voci.map((voce) => {
+                      const bloccata = voce.privata && !verificaAuth && !autenticato;
+                      const attiva =
+                        voce.href === '/'
+                          ? pathname === '/'
+                          : pathname.startsWith(voce.href);
+
+                      if (bloccata) {
+                        return (
+                          <span
+                            key={voce.href}
+                            className="app-sidebar-link"
+                            title="Accedi per sbloccare"
+                            aria-disabled="true"
+                            style={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'space-between',
+                              gap: '8px',
+                              opacity: 0.55,
+                              cursor: 'not-allowed',
+                              color: 'var(--muted)',
+                            }}
+                          >
+                            <span>{voce.label}</span>
+                            <svg
+                              width="14"
+                              height="14"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              aria-hidden="true"
+                            >
+                              <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
+                              <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                            </svg>
+                          </span>
+                        );
+                      }
+
+                      return (
+                        <Link
+                          key={voce.href}
+                          href={voce.href}
+                          onClick={() => {
+                            if (window.innerWidth < 768) {
+                              setSidebarAperta(false);
+                            }
+                          }}
+                          className={`app-sidebar-link ${attiva ? 'is-active' : ''}`}
+                        >
+                          {voce.label}
+                        </Link>
+                      );
+                    })}
+                  </div>
+                ))}
               </nav>
             </aside>
           )}
